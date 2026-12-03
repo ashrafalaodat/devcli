@@ -214,6 +214,9 @@ func (s *Store) UpdateReservationPolicy(ctx context.Context, admin model.Identit
 			return err
 		}
 		if max != nil {
+			if err := t.validateInheritedScheduledLimits(ctx, *max); err != nil {
+				return err
+			}
 			if _, err := t.Exec(ctx, "UPDATE application_settings SET default_max_bookings=$1 WHERE singleton", *max); err != nil {
 				return err
 			}
@@ -226,7 +229,7 @@ func (s *Store) UpdateReservationPolicy(ctx context.Context, admin model.Identit
 			if _, err := t.Exec(ctx, "UPDATE application_settings SET inactivity_grace_seconds=$1 WHERE singleton", seconds); err != nil {
 				return err
 			}
-			if _, err := t.Exec(ctx, `UPDATE sessions SET expires_at=GREATEST(created_at,idle_anchor_at,last_activity_at)+make_interval(secs=>$1) WHERE state='ACTIVE'`, seconds); err != nil {
+			if _, err := t.Exec(ctx, `UPDATE sessions SET expires_at=GREATEST(created_at,idle_anchor_at,last_activity_at)+make_interval(secs=>$1) WHERE state='ACTIVE' AND fixed_ends_at IS NULL`, seconds); err != nil {
 				return err
 			}
 			if err := t.audit(ctx, admin.Key(), "inactivity_grace_period", "settings", fmt.Sprintf("inactivity grace period set to %s for current and future bookings; reason: %s", grace.String(), reason)); err != nil {
@@ -234,7 +237,7 @@ func (s *Store) UpdateReservationPolicy(ctx context.Context, admin model.Identit
 			}
 			return t.expire(ctx)
 		}
-		return nil
+		return t.refreshScheduledCutoffs(ctx)
 	})
 }
 
@@ -250,6 +253,15 @@ func (s *Store) UpdateDeveloperLimit(ctx context.Context, admin model.Identity, 
 		return err
 	}
 	return s.update(ctx, func(t *Tx) error {
+		effective := 0
+		if max != nil {
+			effective = *max
+		} else if err := t.QueryRow(ctx, "SELECT default_max_bookings FROM application_settings WHERE singleton").Scan(&effective); err != nil {
+			return err
+		}
+		if err := t.validateScheduledLimit(ctx, owner, effective); err != nil {
+			return err
+		}
 		r, err := t.Exec(ctx, "UPDATE developers SET max_bookings_override=$2 WHERE owner_id=$1", owner, max)
 		if err != nil {
 			return err
@@ -261,7 +273,10 @@ func (s *Store) UpdateDeveloperLimit(ctx context.Context, admin model.Identity, 
 		if max != nil {
 			detail = fmt.Sprintf("maximum bookings set to %d", *max)
 		}
-		return t.audit(ctx, admin.Key(), "developer_booking_limit", owner, detail+"; existing bookings retained; reason: "+reason)
+		if err := t.audit(ctx, admin.Key(), "developer_booking_limit", owner, detail+"; existing bookings retained; reason: "+reason); err != nil {
+			return err
+		}
+		return t.refreshScheduledCutoffs(ctx)
 	})
 }
 
@@ -297,6 +312,9 @@ func (s *Store) SelectPrimary(ctx context.Context, u model.Identity, target stri
 		out, err = t.profile(ctx, u)
 		if err == nil {
 			_, err = t.recordPrimaryActivity(ctx, u, id, out.SelectionVersion)
+		}
+		if err == nil {
+			err = t.refreshScheduledCutoffs(ctx)
 		}
 		if err == nil {
 			out, err = t.profile(ctx, u)

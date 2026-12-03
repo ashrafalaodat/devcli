@@ -104,16 +104,22 @@ function Registration({api, refresh, notify, onClose}: Controls & {onClose: () =
   </Dialog>;
 }
 
+function deregistrationBlock(cluster: Cluster): string | null {
+  if (cluster.next_scheduled_at || cluster.scheduled_until) return 'Cancel scheduled reservations first.';
+  if (cluster.participants.some(session => session.state === 'ACTIVE')) return 'Release active bookings first.';
+  return null;
+}
+
 function Deregistration({cluster, api, refresh, notify, onClose}: Controls & {cluster: Cluster; onClose: () => void}) {
   const [reason, setReason] = useState('');
   const action = useAction();
-  const blocked = cluster.participants.some(session => session.state === 'ACTIVE');
+  const blocked = deregistrationBlock(cluster);
   const close = () => {if (!action.busy) onClose();};
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const saved = await action.run(async () => {
       const why = auditReason(reason, 'deregister-reason');
-      if (blocked) throw new Error('Release all active bookings before deregistering this cluster.');
+      if (blocked) throw new Error(blocked);
       try {
         await api(`/v1/admin/clusters/${encodeURIComponent(cluster.id)}`, {method: 'DELETE', body: {reason: why}});
       } catch (error) {
@@ -124,9 +130,9 @@ function Deregistration({cluster, api, refresh, notify, onClose}: Controls & {cl
     });
     if (saved) {onClose(); notify('Cluster deregistered. Stored credentials were removed; booking history and Kubernetes workloads remain.');}
   }
-  return <Dialog open busy={action.busy} onClose={close} title={`Deregister ${cluster.name}?`} description="Remove this registration and its stored Kubernetes credentials from devctl." footer={<><Button onClick={close} disabled={action.busy}>Cancel</Button><button form="deregister-form" className="button danger" type="submit" disabled={action.busy || blocked}>{action.busy ? 'Saving…' : 'Deregister cluster'}</button></>}>
+  return <Dialog open busy={action.busy} onClose={close} title={`Deregister ${cluster.name}?`} description="Remove this registration and its stored Kubernetes credentials from devctl." footer={<><Button onClick={close} disabled={action.busy}>Cancel</Button><button form="deregister-form" className="button danger" type="submit" disabled={action.busy || Boolean(blocked)}>{action.busy ? 'Saving…' : 'Deregister cluster'}</button></>}>
     <ClusterLabel cluster={cluster}/>
-    <div className={`notice ${blocked ? 'warning' : ''}`}><Icon name="info"/><p>{blocked ? 'This cluster has active bookings. Release them through the audited admin flow before deregistering it.' : 'Deregistration removes future placement and the stored kubeconfig. Booking history and Kubernetes workloads remain.'}</p></div>
+    <div className={`notice ${blocked ? 'warning' : ''}`}><Icon name="info"/><p>{blocked ? `${blocked} This registration is still reserved.` : 'Deregistration removes future placement and the stored kubeconfig. Booking history and Kubernetes workloads remain.'}</p></div>
     {cluster.participants.length > 0 && <section className="dialog-detail"><h3>Current holders</h3>{cluster.participants.map(holder => <Contact key={holder.id} person={holder}/>)}</section>}
     <form id="deregister-form" onSubmit={submit}>
       <FormError message={action.error} fields={action.fields}/>
@@ -331,11 +337,11 @@ function Fleet(props: PageProps) {
         <ClusterHealth health={cluster.health}/>,
         cluster.participants.length ? cluster.participants.map(holder => <Contact key={holder.id} person={holder}/>) : <span className="muted">No active holders</span>,
         <div><strong>{cluster.max_participants} developers</strong><small>{cluster.shareable ? `${cluster.participants.length} currently held` : 'Sharing is currently off'}</small></div>,
-        <div><div className="row-actions"><Button className="button subtle" onClick={() => setSelected({id: cluster.id, operation: 'edit'})}>Edit cluster…</Button><Button className="button danger-text" disabled={cluster.participants.length > 0} aria-describedby={cluster.participants.length ? `deregister-blocked-${cluster.id}` : undefined} onClick={() => setSelected({id: cluster.id, operation: 'deregister'})}>Deregister…</Button></div>{cluster.participants.length > 0 && <small id={`deregister-blocked-${cluster.id}`}>Release active bookings first.</small>}</div>,
+        <div><div className="row-actions"><Button className="button subtle" onClick={() => setSelected({id: cluster.id, operation: 'edit'})}>Edit cluster…</Button><Button className="button danger-text" disabled={Boolean(deregistrationBlock(cluster))} aria-describedby={deregistrationBlock(cluster) ? `deregister-blocked-${cluster.id}` : undefined} onClick={() => setSelected({id: cluster.id, operation: 'deregister'})}>Deregister…</Button></div>{deregistrationBlock(cluster) && <small id={`deregister-blocked-${cluster.id}`}>{deregistrationBlock(cluster)}</small>}</div>,
       ]}))}/>
       <div className="table-footer"><span>{clusters.length} of {data.clusters.length} live registrations</span><span>Retired entries remain in booking and audit history</span></div>
     </section>
-    <div className="two-columns compact-panels"><section className="panel"><h3>Maintenance pauses new bookings</h3><p>Current holders keep their reservations. An audit reason is required for placement changes.</p></section><section className="panel"><h3>Deregistration removes stored access</h3><p>Release active bookings first. Removing a registration leaves Kubernetes workloads and booking history intact.</p></section></div>
+    <div className="two-columns compact-panels"><section className="panel"><h3>Maintenance pauses new bookings</h3><p>Current holders keep their reservations. An audit reason is required for placement changes.</p></section><section className="panel"><h3>Deregistration removes stored access</h3><p>Release active bookings and cancel scheduled reservations first. Removing a registration leaves Kubernetes workloads and booking history intact.</p></section></div>
     {registration && <Registration api={api} refresh={refresh} notify={notify} onClose={() => setRegistration(false)}/>}
     {selected && current && (selected.operation === 'edit' ? <ClusterEditor key={`${selected.id}-edit`} cluster={current} api={api} refresh={refresh} notify={notify} onClose={() => setSelected(null)}/> : <Deregistration key={`${selected.id}-deregister`} cluster={current} api={api} refresh={refresh} notify={notify} onClose={() => setSelected(null)}/>)}
   </>;

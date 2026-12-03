@@ -19,14 +19,14 @@ Original Kubernetes kubeconfigs remain on the backend. The gateway uses the impo
 - Stopping or expiring the primary promotes the oldest remaining active booking. With no primary, ordinary CLI access and manual-only PATs return **“no cluster is booked”**. An explicitly opted-in PAT can instead reserve a matching unused cluster on its next Kubernetes request. Login, setup, preference edits, token creation and refresh never allocate.
 - Bookings are exclusive by default. Another developer can join only after the controlling holder enables sharing. Sharing permits two holders by default, configurable per cluster from 2 through 10. Participants see names and contact information for manual coordination.
 - Only the controlling holder can enable or disable sharing. Disabling sharing blocks new joins without evicting current holders. If the controlling holder leaves, the oldest participant becomes controller and sharing resets to private.
-- Bookings remain reserved while that cluster is being used, then auto-release after the administrator’s inactivity period: **4h by default**, configurable from 1m through 168h. Kubernetes requests and authorized open streams, explicit primary selection, and real interaction with the visible browser page count. Only the selected cluster is extended; other held bookings expire independently. Idle tabs, status polling and authentication refresh do not extend bookings.
+- Immediate bookings remain reserved while that cluster is being used, then auto-release after the administrator’s inactivity period: **4h by default**, configurable from 1m through 168h. Kubernetes requests and authorized open streams, explicit primary selection, and real interaction with the visible browser page count. Only the selected cluster is extended; other held bookings expire independently. Idle tabs, status polling and authentication refresh do not extend bookings.
 - Inactivity release works on the backend when clients are closed. It ends gateway access and leaves Kubernetes workloads/data and PATs untouched. Jobs may keep running after the booking is released; coordinate cleanup before another developer uses the cluster. A watch or script can count as activity while unattended, so this is client activity rather than proof of human presence. Lowering a booking limit preserves existing bookings and blocks new ones until the developer is below the limit.
 - Unavailable requests fail immediately; this MVP does not queue. Requests with the same idempotency key and parameters return the original booking, including after it ends. Allocation, limits and primary changes use PostgreSQL transaction locks across backend instances.
-- Logout releases **all bookings** belonging to that identity and clears the current login, but **does not revoke PATs**. Other developers' bookings and Kubernetes workloads remain.
+- Logout releases **all active bookings** belonging to that identity and clears the current login. Upcoming/waiting scheduled reservations remain, and logout **does not revoke PATs**. Other developers' bookings and Kubernetes workloads remain.
 
 ## Upgrade to inactivity-based reservations
 
-Booking duration and manual renewal have been removed. Omit `--ttl` from `devctl start`; `devctl renew` and the old session-renewal API are retired. Existing active reservations receive one full inactivity grace window during migration, without resetting it on backend restart. The API’s `expires_at` now reports the current auto-release deadline, which moves with qualifying activity. PAT/access-token lifetimes remain independent.
+Booking duration and manual renewal have been removed. Omit `--ttl` from `devctl start`; `devctl renew` and the old session-renewal API are retired. Existing active reservations receive one full inactivity grace window during migration, without resetting it on backend restart. For immediate bookings, the API’s `expires_at` reports the inactivity deadline capped by any scheduled handover; fixed scheduled sessions use their chosen end. PAT/access-token lifetimes remain independent.
 
 Administrators can update the policy with `devctl admin settings --inactive-grace 4h --reason 'Team inactivity policy'` or in **Administration → People & policy**. Changes apply to current and future bookings; shortening the period may release already-idle reservations. [ADR006](docs/adr-006.md) records the activity rules.
 
@@ -175,7 +175,7 @@ kubectl get namespaces
 
 Switch primary using the overview cards and run kubectl again with that same file. A downloaded PAT is bound to the developer, not to a booking: it remains valid through stopping a booking and booking another, until its own expiry or revocation. Without a booking, a manual-only PAT returns **“no cluster is booked”**. An opted-in PAT can request the limited automatic-booking fallback described below. PATs cannot call control/admin APIs, change an existing primary, edit their preferences or issue other credentials.
 
-PAT lifetime defaults to 8h with a 168h maximum. It does not refresh itself. Authenticated Kubernetes use through the PAT extends only the cluster being used; the PAT’s own expiry never slides. Obtain a replacement through SSO after expiry or revocation. Treat the file as a credential; browser downloads cannot guarantee 0600 permissions. Revoking the PAT ends that credential's gateway requests and streams but leaves bookings intact. Logout releases all bookings but preserves PATs. The same valid PAT works again after another booking; an opted-in PAT can create that booking on a later gateway request. Logout does not disable automatic booking or extend the PAT expiry. Revoke a PAT explicitly when it is no longer wanted.
+PAT lifetime defaults to 8h with a 168h maximum. It does not refresh itself. Authenticated Kubernetes use through the PAT extends only the cluster being used; the PAT’s own expiry never slides. Obtain a replacement through SSO after expiry or revocation. Treat the file as a credential; browser downloads cannot guarantee 0600 permissions. Revoking the PAT ends that credential's gateway requests and streams but leaves bookings intact. Logout releases active bookings while preserving future scheduled reservations and PATs. The same valid PAT works again after another booking; an opted-in PAT can create that booking on a later gateway request. Logout does not disable automatic booking or extend the PAT expiry. Revoke a PAT explicitly when it is no longer wanted.
 
 The full CLI can also manage native-kubectl credentials:
 
@@ -200,6 +200,32 @@ If the owner already has a primary, the gateway uses it regardless of this PAT�
 Use **Access & tokens → Your personal tokens → Edit policy** or `devctl token update PAT_ID` to change the enabled setting or replace/clear the selector. Changes are saved server-side and apply to the next allocation. The PAT ID, token, expiry and downloaded kubeconfig stay unchanged, and an existing primary is not switched or released. Owners edit their own records through SSO; administrators can edit another developer’s record with an audit reason (`--reason` in the CLI). Expired/revoked credentials cannot be edited. The same PAT cannot authenticate to its control endpoint.
 
 Automatic booking is off for existing and newly issued PATs unless explicitly enabled. A valid enabled PAT can book again after stop, inactivity expiry or logout on a later Kubernetes request; disable its automatic-booking setting or revoke it to prevent that capability. Already open streams for the ended booking close normally and are never migrated. The separate kubectl subcommand client has been removed; use the full CLI or browser. [ADR008](docs/adr-008.md) records the decision.
+
+## Book a cluster in advance
+
+Use **Your workspace → Schedule booking** to reserve one whole cluster for a one-off start/end window. Choose a cluster or required labels and enter the dates/times in the displayed browser timezone. The upcoming team list shows owners, times, state and cancellation controls. This action remains available while you hold your current allowed cluster; the backend checks overlapping future windows rather than counting every future reservation against the limit.
+
+```bash
+devctl schedule --cluster cluster-4617 \
+  --start '2026-12-07T09:00:00+01:00' --end '2026-12-07T13:00:00+01:00' \
+  --timezone Europe/Stockholm
+devctl schedules
+devctl schedules --all --json
+devctl cancel SCHEDULE_ID
+# Administrator cancellation requires an audit reason:
+devctl cancel SCHEDULE_ID --reason 'Reservation cancelled by agreement'
+```
+
+The example reserves Monday09:00–13:00 in Stockholm. Replace its dates with your desired future window. Automatic selection supports `--selector region=eu,type=test` and commits to a specific cluster immediately. RFC3339 offsets make CLI times unambiguous. The browser rejects nonexistent/repeated local times during clock changes; use an explicit CLI offset when selecting a repeated time. The backend embeds IANA timezone data and stores UTC timestamps.
+
+- Confirmed calendar windows cannot overlap on a cluster. Back-to-back windows are allowed. A developer limited to one cluster can reserve Monday morning and Tuesday afternoon, but cannot reserve two clusters for overlapping times.
+- The cluster remains usable before the scheduled start. Immediate bookings show a hard handover deadline; activity, scripts, streams and administrator inactivity changes cannot extend access into a conflicting reservation. When an owner needs capacity for their scheduled window, their primary ad-hoc booking is retained first if their limit permits, then their oldest remaining bookings.
+- At the start, the backend creates the scheduled session once the cluster is healthy, free and outside maintenance/lifecycle holds. An unhealthy or blocked cluster shows BLOCKED and retains the window while the backend retries. Its reserved end does not move. The existing expiry worker polls everyfive seconds; a normal request can reconcile a due start sooner.
+- Once active, the entire window remains held even without activity or a login. It ends at the selected time. You can cancel or release early. Scheduled sessions are exclusive and cannot enable sharing in this version.
+- An existing valid primary is preserved. If none exists, normal primary selection activates your scheduled cluster. Select it through the usual UI/CLI controls when needed; the same PAT/kubeconfig works. Authentication and PAT expiry still apply independently.
+- Logout releases an active scheduled session; upcoming reservations remain until explicitly cancelled. Administrators must cancel future reservations before deregistering their cluster, and cannot lower booking limits below confirmed scheduled concurrency.
+
+Ending a booking ends gateway access, including old streams through their normal recheck. It does **not** delete or stop workloads, data or volumes. The next developer handles resources left by the previous developer. Scheduling adds no cleanup/reset; an existing explicitly configured lifecycle rule can still hold placement until it completes. Recurring and advance shared-seat bookings are outside this first version. [ADR015](docs/adr-015.md) records the implementation decisions.
 
 ## Administration
 

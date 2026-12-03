@@ -10,7 +10,7 @@ import (
 
 func (c *Client) printSessionTable(sessions []model.Session) error {
 	w := tabwriter.NewWriter(c.Out, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(w, "SESSION\tCLUSTER\tPRIMARY\tDEVELOPER\tCONTACT\tSTATE\tLAST ACTIVITY\tAUTO-RELEASE (INACTIVE)")
+	fmt.Fprintln(w, "SESSION\tCLUSTER\tPRIMARY\tDEVELOPER\tCONTACT\tSTATE\tLAST ACTIVITY\tACCESS ENDS\tHARD CUTOFF\tEND RULE")
 	for _, session := range sessions {
 		activity, release := "—", "—"
 		if session.LastActivityAt != nil {
@@ -19,7 +19,14 @@ func (c *Client) printSessionTable(sessions []model.Session) error {
 		if session.ExpiresAt != nil {
 			release = session.ExpiresAt.UTC().Format(time.RFC3339)
 		}
-		fmt.Fprintf(w, "%s\t%s\t%t\t%s\t%s\t%s\t%s\t%s\n", session.ID, session.Cluster, session.Primary, session.DisplayName, session.Email, session.State, activity, release)
+		hard, rule := "—", "Inactivity"
+		if session.HardEndsAt != nil {
+			hard, rule = session.HardEndsAt.UTC().Format(time.RFC3339), "Inactivity or handover"
+		}
+		if session.FixedEndsAt != nil {
+			hard, rule = session.FixedEndsAt.UTC().Format(time.RFC3339), "Fixed scheduled window"
+		}
+		fmt.Fprintf(w, "%s\t%s\t%t\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", session.ID, session.Cluster, session.Primary, session.DisplayName, session.Email, session.State, activity, release, hard, rule)
 	}
 	return w.Flush()
 }

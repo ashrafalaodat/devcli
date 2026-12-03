@@ -72,7 +72,9 @@ func (s *Store) Audit(ctx context.Context, actor, action, id, detail string) err
 	return s.update(ctx, func(t *Tx) error { return t.audit(ctx, actor, action, id, detail) })
 }
 func (t *Tx) sessions(ctx context.Context) ([]model.Session, error) {
-	rows, e := t.Query(ctx, "SELECT s.id,s.owner_id,s.identity,s.cluster_id,s.state,s.created_at,s.ended_at,s.expires_at,s.last_activity_at,s.reason,COALESCE(d.primary_session_id=s.id,false) FROM sessions s LEFT JOIN developers d ON d.owner_id=s.owner_id ORDER BY s.created_at,s.id")
+	rows, e := t.Query(ctx, `SELECT s.id,s.owner_id,s.identity,s.cluster_id,s.state,s.created_at,s.ended_at,s.expires_at,s.last_activity_at,s.reason,COALESCE(d.primary_session_id=s.id,false),s.fixed_ends_at,s.hard_ends_at,COALESCE(b.id,'')
+ FROM sessions s LEFT JOIN developers d ON d.owner_id=s.owner_id
+ LEFT JOIN scheduled_bookings b ON b.session_id=s.id ORDER BY s.created_at,s.id`)
 	if e != nil {
 		return nil, e
 	}
@@ -81,7 +83,7 @@ func (t *Tx) sessions(ctx context.Context) ([]model.Session, error) {
 	for rows.Next() {
 		var v model.Session
 		var raw []byte
-		if e = rows.Scan(&v.ID, &v.Owner, &raw, &v.Cluster, &v.State, &v.CreatedAt, &v.EndedAt, &v.ExpiresAt, &v.LastActivityAt, &v.Reason, &v.Primary); e != nil {
+		if e = rows.Scan(&v.ID, &v.Owner, &raw, &v.Cluster, &v.State, &v.CreatedAt, &v.EndedAt, &v.ExpiresAt, &v.LastActivityAt, &v.Reason, &v.Primary, &v.FixedEndsAt, &v.HardEndsAt, &v.ScheduledBookingID); e != nil {
 			return nil, e
 		}
 		var u model.Identity
@@ -130,6 +132,9 @@ func (t *Tx) clusters(ctx context.Context, ss []model.Session) ([]model.Cluster,
 		if err != nil {
 			return nil, err
 		}
+		if err = t.clusterSchedule(ctx, &out[i]); err != nil {
+			return nil, err
+		}
 		populateCluster(&out[i], ss)
 	}
 	return out, nil
@@ -157,15 +162,35 @@ func (t *Tx) repair(ctx context.Context, cluster string) error {
 	return e
 }
 func (t *Tx) expire(ctx context.Context) error {
-	rows, e := t.Query(ctx, "UPDATE sessions SET state='EXPIRED',ended_at=clock_timestamp(),reason='inactivity grace period elapsed; gateway access denied; workloads and personal access tokens retained' WHERE state='ACTIVE' AND expires_at<=clock_timestamp() RETURNING id,cluster_id,owner_id")
+	if err := t.refreshScheduledCutoffs(ctx); err != nil {
+		return err
+	}
+	if err := t.expireSessions(ctx); err != nil {
+		return err
+	}
+	if err := t.reconcileScheduled(ctx); err != nil {
+		return err
+	}
+	if err := t.refreshScheduledCutoffs(ctx); err != nil {
+		return err
+	}
+	return t.expireSessions(ctx)
+}
+
+func (t *Tx) expireSessions(ctx context.Context) error {
+	rows, e := t.Query(ctx, `UPDATE sessions SET state='EXPIRED',ended_at=clock_timestamp(),reason=CASE
+ WHEN fixed_ends_at IS NOT NULL THEN 'scheduled booking ended; gateway access denied; workloads and personal access tokens retained'
+ WHEN hard_ends_at IS NOT NULL AND hard_ends_at<=clock_timestamp() THEN 'scheduled handover reached; gateway access denied; workloads and personal access tokens retained'
+ ELSE 'inactivity grace period elapsed; gateway access denied; workloads and personal access tokens retained' END
+ WHERE state='ACTIVE' AND expires_at<=clock_timestamp() RETURNING id,cluster_id,owner_id,reason`)
 	if e != nil {
 		return e
 	}
-	type item struct{ id, cluster, owner string }
+	type item struct{ id, cluster, owner, reason string }
 	items := []item{}
 	for rows.Next() {
 		var v item
-		if e = rows.Scan(&v.id, &v.cluster, &v.owner); e != nil {
+		if e = rows.Scan(&v.id, &v.cluster, &v.owner, &v.reason); e != nil {
 			rows.Close()
 			return e
 		}
@@ -185,7 +210,7 @@ func (t *Tx) expire(ctx context.Context) error {
 		if e = t.repair(ctx, v.cluster); e != nil {
 			return e
 		}
-		if e = t.audit(ctx, "system", "expire", v.id, "inactivity grace period elapsed; booking released without Kubernetes mutation or personal access token revocation"); e != nil {
+		if e = t.audit(ctx, "system", "expire", v.id, v.reason); e != nil {
 			return e
 		}
 	}
@@ -308,7 +333,13 @@ func (t *Tx) book(ctx context.Context, u model.Identity, b model.Booking, key st
 		if e != nil {
 			return e
 		}
-		end := now.Add(grace)
+		end, e := t.scheduledSessionDeadline(ctx, out.ID, c.ID, u.Key(), now.Add(grace))
+		if e != nil {
+			return e
+		}
+		if !end.After(now) {
+			return scheduler.ErrUnavailable
+		}
 		out.ExpiresAt = &end
 		identity, _ := json.Marshal(u)
 		_, e = t.Exec(ctx, "INSERT INTO sessions(id,owner_id,identity,cluster_id,state,created_at,idle_anchor_at,expires_at,reason) VALUES($1,$2,$3,$4,'ACTIVE',$5,$5,$6,$7)", out.ID, out.Owner, identity, out.Cluster, out.CreatedAt, out.ExpiresAt, out.Reason)
@@ -325,6 +356,19 @@ func (t *Tx) book(ctx context.Context, u model.Identity, b model.Booking, key st
 		}
 		if e = t.repairPrimary(ctx, u.Key()); e != nil {
 			return e
+		}
+		if e = t.refreshScheduledCutoffs(ctx); e != nil {
+			return e
+		}
+		currentSessions, e := t.sessions(ctx)
+		if e != nil {
+			return e
+		}
+		for _, current := range currentSessions {
+			if current.ID == out.ID {
+				out = current
+				break
+			}
 		}
 		if e = t.QueryRow(ctx, "SELECT primary_session_id=$2 FROM developers WHERE owner_id=$1", u.Key(), out.ID).Scan(&out.Primary); e != nil {
 			return e
@@ -349,6 +393,13 @@ func (s *Store) Share(ctx context.Context, u model.Identity, id string, on bool)
 		}
 		if state != "ACTIVE" {
 			return ErrConflict
+		}
+		var fixed bool
+		if e = t.QueryRow(ctx, "SELECT fixed_ends_at IS NOT NULL FROM sessions WHERE id=$1", id).Scan(&fixed); e != nil {
+			return e
+		}
+		if fixed && on {
+			return fmt.Errorf("%w: scheduled bookings reserve the whole cluster exclusively", ErrConflict)
 		}
 		var controller string
 		if e = t.QueryRow(ctx, "SELECT COALESCE(controller_session,'') FROM clusters WHERE id=$1", cluster).Scan(&controller); e != nil {
@@ -379,6 +430,17 @@ func (t *Tx) stop(ctx context.Context, u model.Identity, id, reason string, forc
 	if state != "ACTIVE" {
 		return nil
 	}
+	var scheduledID string
+	e = t.QueryRow(ctx, `UPDATE scheduled_bookings SET state='CANCELLED',ended_at=clock_timestamp(),reason=$2
+ WHERE session_id=$1 AND state='ACTIVE' RETURNING id`, id, reason).Scan(&scheduledID)
+	if e != nil && !errors.Is(e, pgx.ErrNoRows) {
+		return e
+	}
+	if scheduledID != "" {
+		if e = t.audit(ctx, u.Key(), "schedule_cancel", scheduledID, reason); e != nil {
+			return e
+		}
+	}
 	if _, e = t.Exec(ctx, "UPDATE sessions SET state='RELEASED',ended_at=clock_timestamp(),reason=$2 WHERE id=$1", id, reason); e != nil {
 		return e
 	}
@@ -389,6 +451,9 @@ func (t *Tx) stop(ctx context.Context, u model.Identity, id, reason string, forc
 		return e
 	}
 	if e = t.audit(ctx, u.Key(), "release", id, reason); e != nil {
+		return e
+	}
+	if e = t.refreshScheduledCutoffs(ctx); e != nil {
 		return e
 	}
 	return t.clusterIdle(ctx, u.Key(), cluster)
@@ -409,7 +474,7 @@ func (s *Store) Logout(ctx context.Context, u model.Identity) error {
 				}
 			}
 		}
-		return t.audit(ctx, u.Key(), "logout", u.Key(), "released all bookings; personal gateway credentials preserved")
+		return t.audit(ctx, u.Key(), "logout", u.Key(), "released all active bookings; future scheduled reservations and personal gateway credentials preserved")
 	})
 }
 func (s *Store) Register(ctx context.Context, u model.Identity, c model.Cluster, ciphertext []byte) error {

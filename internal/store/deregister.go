@@ -18,7 +18,7 @@ func populateCluster(c *model.Cluster, sessions []model.Session) {
 		}
 	}
 	healthAllows := c.Health == nil || c.Health.Eligible(c.Health.EvaluatedAt)
-	c.Available = c.DeregisteredAt == nil && !c.Maintenance && c.LifecycleHolds == 0 && healthAllows && (len(c.Participants) == 0 || c.Shareable && len(c.Participants) < c.MaxParticipants)
+	c.Available = c.DeregisteredAt == nil && !c.Maintenance && c.LifecycleHolds == 0 && c.ScheduledUntil == nil && healthAllows && (len(c.Participants) == 0 || c.Shareable && len(c.Participants) < c.MaxParticipants)
 	switch {
 	case c.DeregisteredAt != nil:
 		c.Reason = "deregistered; stored Kubernetes credentials removed; booking history retained"
@@ -26,6 +26,8 @@ func populateCluster(c *model.Cluster, sessions []model.Session) {
 		c.Reason = "maintenance: new bookings disabled"
 	case c.LifecycleHolds > 0:
 		c.Reason = "new bookings blocked: waiting for lifecycle automation"
+	case c.ScheduledUntil != nil:
+		c.Reason = "scheduled reservation until " + c.ScheduledUntil.UTC().Format(time.RFC3339)
 	case !healthAllows:
 		c.Reason = "new bookings blocked: cluster health is " + c.Health.State + " (" + c.Health.ReasonCode + ")"
 	case len(c.Participants) == 0:
@@ -84,6 +86,9 @@ func (t *Tx) cluster(ctx context.Context, id string) (model.Cluster, error) {
 	if err != nil {
 		return c, err
 	}
+	if err = t.clusterSchedule(ctx, &c); err != nil {
+		return c, err
+	}
 	populateCluster(&c, sessions)
 	return c, nil
 }
@@ -117,6 +122,13 @@ func (s *Store) Deregister(ctx context.Context, u model.Identity, id, reason str
 		}
 		if held != 0 {
 			return fmt.Errorf("%w: cluster has %d active booking(s); release all bookings before deregistering", ErrConflict, held)
+		}
+		if err := t.QueryRow(ctx, `SELECT count(*) FROM scheduled_bookings
+ WHERE cluster_id=$1 AND state IN ('SCHEDULED','BLOCKED','ACTIVE') AND ends_at>clock_timestamp()`, id).Scan(&held); err != nil {
+			return err
+		}
+		if held != 0 {
+			return fmt.Errorf("%w: cancel scheduled bookings before deregistering this cluster", ErrConflict)
 		}
 		if holds, err := t.webhookHolds(ctx, id); err != nil {
 			return err

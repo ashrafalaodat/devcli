@@ -419,7 +419,7 @@
       },
       "post": {
         "summary": "Book a cluster; reject unavailable requests",
-        "description": "Explicitly reserve a compatible existing cluster using the supplied idempotency key. Enforces the identity-wide effective active-booking limit under PostgreSQL locking. The first active booking becomes primary; subsequent bookings leave primary unchanged. Neither this operation nor release changes Kubernetes workloads.",
+        "description": "Explicitly reserve a compatible existing cluster using the supplied idempotency key. Enforces the identity-wide effective active-booking limit under PostgreSQL locking. The first active booking becomes primary; subsequent bookings leave primary unchanged. Neither this operation nor release changes Kubernetes workloads. Immediate activity-derived leases are capped before conflicting cluster/owner scheduled windows. New PAT fallback follows the same rule; current calendar windows, including BLOCKED, reject ad-hoc use.",
         "responses": {
           "200": {
             "description": "Success",
@@ -635,7 +635,7 @@
     "/v1/sessions/{id}/share": {
       "post": {
         "summary": "Controller enables or disables new shared bookings",
-        "description": "Reservation operations do not automatically create or delete Kubernetes resources. Original cluster credentials are never returned to clients.",
+        "description": "Reservation operations do not automatically create or delete Kubernetes resources. Original cluster credentials are never returned to clients. Fixed scheduled sessions reserve the whole cluster and cannot enable sharing in this version.",
         "responses": {
           "200": {
             "description": "Success",
@@ -950,7 +950,7 @@
     "/v1/logout": {
       "post": {
         "summary": "Release all active bookings owned by authenticated identity",
-        "description": "Release all bookings for this issuer/subject identity without revoking personal access tokens. PAT expiry is unchanged, and a valid PAT can access a later explicitly booked primary. Other developers’ reservations and all Kubernetes workloads remain. Local/provider OAuth cleanup is performed by the calling client or browser logout flow. A still-valid PAT with automatic booking enabled may reserve again on a later gateway request. Disable its automatic-booking preferences or revoke it to prevent that capability; logout does not change PAT preferences.",
+        "description": "Release all active bookings for this issuer/subject identity without revoking personal access tokens. PAT expiry is unchanged, and a valid PAT can access a later explicitly booked primary. Other developers’ reservations and all Kubernetes workloads remain. Local/provider OAuth cleanup is performed by the calling client or browser logout flow. A still-valid PAT with automatic booking enabled may reserve again on a later gateway request. Disable its automatic-booking preferences or revoke it to prevent that capability; logout does not change PAT preferences. Upcoming and waiting scheduled reservations are preserved; logout releases active gateway sessions, including an activated scheduled window.",
         "responses": {
           "200": {
             "description": "Success",
@@ -1333,7 +1333,7 @@
       },
       "delete": {
         "summary": "Deregister an unused cluster and remove its stored kubeconfig",
-        "description": "Administrator only; an audit reason is required. Rejects409 while any active booking holds the cluster, including shared bookings. First stop/release bookings or let legitimate inactivity expiry finish; there is no force-deregister option. Transactionally removes encrypted upstream credentials and placement visibility while retaining public archived metadata, booking history, creation idempotency records and audit events. Never contacts Kubernetes, deletes workloads or revokes upstream credentials or PATs. Retired cluster IDs cannot be reused; display names can be reused by a new ID. Repeating deregistration of an archived ID succeeds without duplicate audit; unknown IDs return404.",
+        "description": "Administrator only; an audit reason is required. Rejects409 while any active booking holds the cluster, including shared bookings. First stop/release bookings or let legitimate inactivity expiry finish; there is no force-deregister option. Transactionally removes encrypted upstream credentials and placement visibility while retaining public archived metadata, booking history, creation idempotency records and audit events. Never contacts Kubernetes, deletes workloads or revokes upstream credentials or PATs. Retired cluster IDs cannot be reused; display names can be reused by a new ID. Repeating deregistration of an archived ID succeeds without duplicate audit; unknown IDs return404. Unended confirmed scheduled reservations also block deregistration; cancel them first.",
         "responses": {
           "200": {
             "description": "Deregistered, or already deregistered; credentials absent and history retained",
@@ -2202,7 +2202,7 @@
             "browserSession": []
           }
         ],
-        "description": "Signing out removes the current browser authentication session, releases all bookings for this identity and attempts provider-supported OAuth refresh-token revocation. Personal access tokens are not revoked or renewed; they remain valid until their own expiry or explicit owner/administrator revocation. Manual-only credentials need a new explicit booking; a valid opted-in PAT can reserve again on its next gateway request."
+        "description": "Signing out removes the current browser authentication session, releases all active bookings for this identity and attempts provider-supported OAuth refresh-token revocation. Personal access tokens are not revoked or renewed; they remain valid until their own expiry or explicit owner/administrator revocation. Manual-only credentials need a new explicit booking; a valid opted-in PAT can reserve again on its next gateway request. Upcoming and waiting scheduled reservations are preserved; logout releases active gateway sessions, including an activated scheduled window."
       }
     },
     "/v1/profile": {
@@ -2788,7 +2788,7 @@
             }
           }
         },
-        "description": "Partial patch with audit reason. Default maximum bookings starts at one; reducing the count does not evict existing bookings. Inactivity grace starts at 4h and applies immediately to current and future bookings based on the last actual activity or initial/migration baseline. Shortening can release already idle bookings; increasing never revives expired ones. Omitted fields are preserved.",
+        "description": "Partial patch with audit reason. Default maximum bookings starts at one; reducing the count does not evict existing bookings. Inactivity grace starts at 4h and applies immediately to current and future bookings based on the last actual activity or initial/migration baseline. Shortening can release already idle bookings; increasing never revives expired ones. Omitted fields are preserved. Limits cannot be reduced below confirmed scheduled concurrency. Inactivity grace changes do not change fixed calendar session ends and cannot extend ad-hoc access beyond hard handovers.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3011,7 +3011,7 @@
             }
           }
         },
-        "description": "Applies across all client profiles/devices. Reducing the limit never evicts reservations. Audit reason required.",
+        "description": "Applies across all client profiles/devices. Reducing the limit never evicts reservations. Audit reason required. Reducing or clearing an override cannot invalidate already confirmed overlapping calendar windows.",
         "requestBody": {
           "required": true,
           "content": {
@@ -6705,6 +6705,319 @@
           }
         }
       }
+    },
+    "/v1/scheduled-bookings": {
+      "get": {
+        "summary": "List team calendar reservations",
+        "description": "Approved SSO users can view owner/cluster/time/state metadata, including history. Reconciles due scheduled windows using the same durable state worker rules; does not assert developer activity. PATs cannot authenticate to this control API.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScheduledBooking"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid access token or unapproved user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator or owner permission required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Calendar overlap, concurrent booking limit, past start for a new request, or reused idempotency key with different parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Reservation persistence unavailable; retry the same request with the same idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Reserve an exclusive cluster for a one-off future window",
+        "description": "Requires an approved SSO identity and durable owner-scoped idempotency key. Half-open UTC windows cannot overlap on one cluster; adjacent windows are allowed. The developer limit applies to overlapping scheduled windows, not the total number of future reservations. Current occupancy/health/lifecycle work does not forecast future readiness; creation selects a specific live non-maintenance registration matching labels. Before the reserved window, ad-hoc use is allowed with a hard cutoff. At activation, health/maintenance/lifecycle/capacity checks still apply; BLOCKED retains the window until its fixed end. The whole activated window survives inactivity. No workload cleanup or implicit switch away from a valid primary occurs. Repeat an identical key to recover its original record, even after the start has passed; changed payloads conflict.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required with browser cookie authentication, together with exact Origin. Not required with explicit Bearer JWT."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New window reserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledBooking"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Idempotent replay of original calendar record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledBooking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid access token or unapproved user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator or owner permission required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Calendar overlap, concurrent booking limit, past start for a new request, or reused idempotency key with different parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Reservation persistence unavailable; retry the same request with the same idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scheduled-bookings/{id}/cancel": {
+      "post": {
+        "summary": "Cancel your scheduled window or administratively cancel with a reason",
+        "description": "Owner only unless SSO administrator. Administrators must supply an audit reason, including for their own windows. Active cancellation ends the linked session and gateway access through normal revocation checks; future cancellation lifts unexpired ad-hoc cutoffs without reviving ended leases. Repeated terminal cancellation is harmless. Workloads, data, original cluster credentials and PAT expiry remain. Browser Origin/CSRF applies.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required with browser cookie authentication, together with exact Origin. Not required with explicit Bearer JWT."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "Optional for non-admin owner; mandatory nonblank audit reason for administrators."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid access token or unapproved user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator or owner permission required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Calendar overlap, concurrent booking limit, past start for a new request, or reused idempotency key with different parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Reservation persistence unavailable; retry the same request with the same idempotency key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6808,7 +7121,7 @@
           "expires_at": {
             "type": "string",
             "format": "date-time",
-            "description": "Server-computed inactivity auto-release deadline, advanced by accepted activity. Required for active reservations; not a fixed booking duration."
+            "description": "Effective access deadline: the earlier of inactivity and hard handover for an immediate booking, or the immutable fixed end for a scheduled session. Activity cannot extend a hard cutoff or fixed end."
           },
           "last_activity_at": {
             "type": "string",
@@ -6818,6 +7131,20 @@
           "primary": {
             "type": "boolean",
             "description": "Whether this active booking is its owner’s current primary. First booking is selected automatically; later bookings do not switch it."
+          },
+          "fixed_ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Scheduled session immutable end; held despite inactivity."
+          },
+          "hard_ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Current fixed end or ad-hoc hard handover cutoff; activity cannot extend access beyond it."
+          },
+          "scheduled_booking_id": {
+            "type": "string",
+            "description": "Linked calendar reservation, present for scheduled sessions."
           }
         },
         "required": [
@@ -6858,7 +7185,7 @@
           },
           "available": {
             "type": "boolean",
-            "description": "New booking availability requires compatible reservation/sharing limits, no maintenance/lifecycle hold and fresh current-version PASSING health. Unknown, recovering, failed or stale observations block placement; existing bookings/access remain."
+            "description": "Immediate booking availability requires reservation/sharing capacity, no current calendar window, no maintenance/lifecycle hold and fresh current PASSING health. A future calendar start allows immediate use beforehand with a hard handover cutoff."
           },
           "max_participants": {
             "type": "integer",
@@ -6903,6 +7230,16 @@
             "format": "int64",
             "minimum": 1,
             "description": "Optimistic concurrency version for editable registration data. Health observations and activity do not change it."
+          },
+          "next_scheduled_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Earliest upcoming confirmed calendar start; ad-hoc use can continue beforehand with cutoff."
+          },
+          "scheduled_until": {
+            "type": "string",
+            "format": "date-time",
+            "description": "End of the currently held calendar window, including BLOCKED activation with no active session."
           }
         },
         "required": [
@@ -7208,7 +7545,7 @@
           "inactivity_grace_period": {
             "type": "string",
             "default": "4h0m0s",
-            "description": "Go duration in whole seconds, 1m through 168h. Applied to each booking independently from its last activity or initial baseline."
+            "description": "Go duration in whole seconds, 1m through168h. Applied to immediate bookings from last activity/initial baseline, capped by scheduled handovers. Fixed scheduled session ends are unchanged."
           }
         }
       },
@@ -7551,7 +7888,12 @@
                 "inactivity_grace_period",
                 "browser_login",
                 "logout",
-                "cluster_update"
+                "cluster_update",
+                "schedule_create",
+                "schedule_cancel",
+                "schedule_activate",
+                "schedule_blocked",
+                "schedule_complete"
               ]
             }
           },
@@ -7627,7 +7969,12 @@
               "inactivity_grace_period",
               "browser_login",
               "logout",
-              "cluster_update"
+              "cluster_update",
+              "schedule_create",
+              "schedule_cancel",
+              "schedule_activate",
+              "schedule_blocked",
+              "schedule_complete"
             ]
           },
           "description": {
@@ -7806,7 +8153,12 @@
                 "inactivity_grace_period",
                 "browser_login",
                 "logout",
-                "cluster_update"
+                "cluster_update",
+                "schedule_create",
+                "schedule_cancel",
+                "schedule_activate",
+                "schedule_blocked",
+                "schedule_complete"
               ]
             }
           },
@@ -7901,7 +8253,12 @@
                 "inactivity_grace_period",
                 "browser_login",
                 "logout",
-                "cluster_update"
+                "cluster_update",
+                "schedule_create",
+                "schedule_cancel",
+                "schedule_activate",
+                "schedule_blocked",
+                "schedule_complete"
               ]
             }
           },
@@ -7945,6 +8302,118 @@
             "type": "integer",
             "format": "int64",
             "minimum": 1
+          }
+        }
+      },
+      "ScheduleRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "starts_at",
+          "ends_at",
+          "timezone"
+        ],
+        "properties": {
+          "cluster": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "Live cluster ID or display name; omission selects a compatible cluster deterministically."
+          },
+          "selector": {
+            "type": "object",
+            "maxProperties": 32,
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Equality placement labels. Empty values are valid; every label must match."
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Future start with explicit RFC3339 UTC offset. Stored as UTC microseconds."
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Fixed exclusive end, strictly later than start; activity cannot extend it."
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Explicit IANA presentation timezone, for example Europe/Stockholm or UTC. Local is rejected."
+          }
+        }
+      },
+      "ScheduledBooking": {
+        "type": "object",
+        "required": [
+          "id",
+          "owner",
+          "name",
+          "display_name",
+          "cluster",
+          "starts_at",
+          "ends_at",
+          "timezone",
+          "state",
+          "reason",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string",
+            "description": "Authenticated issuer/subject ownership key."
+          },
+          "name": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "cluster": {
+            "type": "string"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "BLOCKED",
+              "ACTIVE",
+              "COMPLETED",
+              "CANCELLED"
+            ]
+          },
+          "session_id": {
+            "type": "string",
+            "description": "Linked ordinary gateway session after activation."
+          },
+          "reason": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

@@ -30,6 +30,8 @@ var webhookEvents = []WebhookEventType{
 	{"pat_create", "Personal token created", false, false}, {"pat_revoke", "Personal token revoked", false, false}, {"pat_booking_update", "Token preferences changed", false, false},
 	{"booking_default_limit", "Default booking limit changed", false, false}, {"developer_booking_limit", "Developer booking limit changed", false, false},
 	{"inactivity_grace_period", "Inactivity policy changed", false, false}, {"browser_login", "Browser login completed", false, false}, {"logout", "Developer signed out", false, false},
+	{"schedule_create", "Scheduled booking created", true, false}, {"schedule_cancel", "Scheduled booking cancelled", true, false},
+	{"schedule_activate", "Scheduled booking activated", true, false}, {"schedule_blocked", "Scheduled booking activation blocked", true, false}, {"schedule_complete", "Scheduled booking completed", true, false},
 }
 
 func WebhookEvents() []WebhookEventType { return append([]WebhookEventType(nil), webhookEvents...) }
@@ -206,6 +208,8 @@ func (t *Tx) enqueueWebhooks(ctx context.Context, eventID int64, at time.Time, a
 		switch action {
 		case "book", "release", "expire", "share", "primary_select":
 			query = "SELECT c.id,c.labels FROM clusters c JOIN sessions s ON s.cluster_id=c.id WHERE s.id=$1"
+		case "schedule_create", "schedule_cancel", "schedule_activate", "schedule_blocked", "schedule_complete":
+			query = "SELECT c.id,c.labels FROM clusters c JOIN scheduled_bookings b ON b.cluster_id=c.id WHERE b.id=$1"
 		}
 		var raw []byte
 		err := t.QueryRow(ctx, query, object).Scan(&cluster, &raw)

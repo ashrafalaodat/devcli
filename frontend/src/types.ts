@@ -28,6 +28,26 @@ export interface Session {
   last_activity_at?: string;
   reason: string;
   primary: boolean;
+  scheduled_booking_id?: string;
+  fixed_ends_at?: string;
+  hard_ends_at?: string;
+}
+
+export interface ScheduledBooking {
+  id: string;
+  owner: string;
+  name: string;
+  display_name: string;
+  email?: string;
+  cluster: string;
+  starts_at: string;
+  ends_at: string;
+  timezone: string;
+  state: 'SCHEDULED' | 'BLOCKED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+  session_id?: string;
+  reason: string;
+  created_at: string;
+  ended_at?: string;
 }
 
 export interface Cluster {
@@ -43,6 +63,8 @@ export interface Cluster {
   reason: string;
   deregistered_at?: string;
   lifecycle_holds?: number;
+  next_scheduled_at?: string;
+  scheduled_until?: string;
   health?: ClusterHealth;
   registry_version: number;
   configuration_generation?: number;
@@ -116,6 +138,7 @@ export interface Workspace {
   profile: DeveloperProfile;
   clusters: Cluster[];
   sessions: Session[];
+  scheduledBookings: ScheduledBooking[];
   pats: PAT[];
   allPats: PAT[];
   settings: Settings | null;

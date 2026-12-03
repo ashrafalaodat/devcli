@@ -138,7 +138,13 @@ func (t *Tx) recordPrimaryActivity(ctx context.Context, u model.Identity, sessio
 	if err != nil {
 		return model.Session{}, err
 	}
-	deadline := now.Add(grace)
+	deadline, err := t.scheduledSessionDeadline(ctx, session.ID, session.Cluster, session.Owner, now.Add(grace))
+	if err != nil {
+		return model.Session{}, err
+	}
+	if !deadline.After(now) {
+		return model.Session{}, ErrConflict
+	}
 	result, err := t.Exec(ctx, `UPDATE sessions SET last_activity_at=$2,expires_at=$3
  WHERE id=$1 AND state='ACTIVE' AND expires_at>clock_timestamp()`, session.ID, now, deadline)
 	if err != nil {

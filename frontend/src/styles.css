@@ -3168,3 +3168,7 @@ td > .small, td > .muted, td > strong + span { display: block; font-size: 12px; 
 .cluster-credential-editor {display:grid;gap:12px;border-top:1px solid var(--border);padding-top:20px}
 #cluster-edit-kubeconfig {font-family:ui-monospace,SFMono-Regular,monospace;line-height:1.5;resize:vertical;white-space:pre;overflow:auto;min-height:240px;width:100%;max-width:100%}
 .cluster-credential-editor [hidden] {display:none}
+
+/* Native datetime controls must fit the existing mobile drawer width. */
+#schedule-dialog input[type="datetime-local"] {min-width:0;max-width:100%;width:100%}
+#scheduled-bookings td small {overflow-wrap:anywhere}

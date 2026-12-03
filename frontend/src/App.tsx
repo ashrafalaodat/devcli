@@ -9,7 +9,7 @@ import Clusters from './pages/Clusters';
 import Access from './pages/Access';
 import Admin from './pages/Admin';
 import Webhooks from './pages/Webhooks';
-import type {AuditEvent, BrowserSession, Cluster, DeveloperProfile, Notify, PageProps, PAT, Section, Session, Settings, Workspace} from './types';
+import type {AuditEvent, BrowserSession, Cluster, DeveloperProfile, Notify, PageProps, PAT, ScheduledBooking, Section, Session, Settings, Workspace} from './types';
 
 const navigation: Array<{id: Section; label: string; short: string; icon: string}> = [
   {id: 'overview', label: 'My workspace', short: 'Workspace', icon: 'grid'},
@@ -78,13 +78,13 @@ function WorkspaceApplication() {
       if (previous) await previous.catch(() => {});
       if (generation.current !== epoch || sessionRef.current !== active) return;
       const base = await Promise.all([
-        api<Cluster[]>('/v1/clusters'), api<Session[]>('/v1/sessions'), api<PAT[]>('/v1/pats'), api<DeveloperProfile>('/v1/profile'),
+        api<Cluster[]>('/v1/clusters'), api<Session[]>('/v1/sessions'), api<PAT[]>('/v1/pats'), api<DeveloperProfile>('/v1/profile'), api<ScheduledBooking[]>('/v1/scheduled-bookings'),
       ]);
       const admin = active.user.admin ? await Promise.all([
         api<PAT[]>('/v1/pats?all=true'), api<AuditEvent[]>('/v1/admin/audit?limit=100'), api<Settings>('/v1/admin/settings'), api<DeveloperProfile[]>('/v1/admin/developers'),
       ]) : null;
       if (generation.current !== epoch || sessionRef.current !== active) return;
-      setData({session: active, clusters: base[0] ?? [], sessions: base[1] ?? [], pats: base[2] ?? [], profile: base[3], allPats: admin?.[0] ?? [], audit: admin?.[1] ?? [], settings: admin?.[2] ?? null, developers: admin?.[3] ?? []});
+      setData({session: active, clusters: base[0] ?? [], sessions: base[1] ?? [], pats: base[2] ?? [], profile: base[3], scheduledBookings: base[4] ?? [], allPats: admin?.[0] ?? [], audit: admin?.[1] ?? [], settings: admin?.[2] ?? null, developers: admin?.[3] ?? []});
     })();
     refreshing.current = work;
     try {await work;} finally {if (refreshing.current === work) refreshing.current = null;}
@@ -136,10 +136,10 @@ function WorkspaceApplication() {
   const onPresenceRejected = useCallback(() => {void refresh().catch(() => {});}, [refresh]);
   usePresence({session: data?.profile.primary_session, version: data?.profile.selection_version ?? 0, api, onActivity, onRejected: onPresenceRejected});
   const logout = async () => {
-    if (!await confirm({title: 'Release all bookings and sign out?', confirmLabel: 'Release all & sign out', danger: true, description: 'This applies to your identity across all browsers, terminals and devices.', children: <><ul className="consequences"><li>All of your bookings will be released.</li><li>Your personal tokens and Kubernetes workloads will remain.</li><li>A PAT with automatic booking enabled can book again on its next Kubernetes request.</li></ul><p className="muted">Revoke tokens separately when you want to remove that access.</p></>})) return;
+    if (!await confirm({title: 'Release active bookings and sign out?', confirmLabel: 'Release active & sign out', danger: true, description: 'This applies to your identity across all browsers, terminals and devices.', children: <><ul className="consequences"><li>Your active bookings will be released. Future scheduled reservations remain until you cancel them.</li><li>Your personal tokens and Kubernetes workloads will remain.</li><li>A PAT with automatic booking enabled can book again on its next Kubernetes request.</li></ul><p className="muted">Revoke tokens separately when you want to remove that access.</p></>})) return;
     await api('/auth/logout', {method: 'POST'});
     signedOut();
-    notify('Signed out. Your bookings were released. PATs remain valid; enabled automatic booking can reserve again.');
+    notify('Signed out. Active bookings were released; future reservations and PATs remain. Enabled automatic booking can reserve again.');
   };
   const pages: PageProps | null = data ? {data, api, refresh, notify, navigate, requestBooking, selectedBookingCluster: booking.cluster, bookingRequestVersion: booking.version} : null;
   const user = session?.user;
@@ -167,7 +167,7 @@ function WorkspaceApplication() {
             <section id="section-clusters" className={section === 'clusters' ? 'page-section' : 'page-section hidden'} aria-label="Clusters"><Clusters {...pages}/></section>
             <section id="section-access" className={section === 'access' ? 'page-section' : 'page-section hidden'} aria-label="Access and tokens"><Access {...pages}/></section>
             {user.admin && adminSection && <section id={`section-${section}`} className="page-section" aria-label={current.label}>{section === 'admin-webhooks' ? <Webhooks {...pages}/> : <Admin {...pages} section={section.slice(6) as 'clusters' | 'people' | 'tokens' | 'audit'}/>}</section>}
-          </main><footer className="page-footer"><span>Whole-cluster reservations</span><span>All times UTC · Experimental organisation SSO</span></footer>
+          </main><footer className="page-footer"><span>Whole-cluster reservations</span><span>Times show their timezone · Experimental organisation SSO</span></footer>
         </div>
       </div>}
   </>;

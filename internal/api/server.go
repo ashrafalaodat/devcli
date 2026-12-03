@@ -107,6 +107,9 @@ func (s *Server) Handler() http.Handler {
 	})
 	m.HandleFunc("GET /v1/sessions/{id}", s.get)
 	m.HandleFunc("POST /v1/sessions", s.book)
+	m.HandleFunc("GET /v1/scheduled-bookings", s.scheduledBookings)
+	m.HandleFunc("POST /v1/scheduled-bookings", s.createScheduledBooking)
+	m.HandleFunc("POST /v1/scheduled-bookings/{id}/cancel", s.cancelScheduledBooking)
 	m.HandleFunc("POST /v1/sessions/{id}/stop", func(w http.ResponseWriter, r *http.Request) {
 		e := s.Store.Stop(r.Context(), user(r), r.PathValue("id"), "holder ended booking; gateway requests denied; workloads retained", false)
 		if errors.Is(e, store.ErrForbidden) {
@@ -127,7 +130,7 @@ func (s *Server) Handler() http.Handler {
 	})
 	m.HandleFunc("POST /v1/logout", func(w http.ResponseWriter, r *http.Request) {
 		e := s.Store.Logout(r.Context(), user(r))
-		respond(w, e, map[string]string{"status": "all your bookings released; personal access tokens preserved"})
+		respond(w, e, map[string]string{"status": "all your active bookings released; future scheduled reservations and personal access tokens preserved"})
 	})
 	m.HandleFunc("POST /v1/pats", s.createPAT)
 	m.HandleFunc("GET /v1/pats", s.listPATs)

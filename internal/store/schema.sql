@@ -276,3 +276,33 @@ DROP TRIGGER IF EXISTS devctl_cluster_registry_version ON clusters;
 CREATE TRIGGER devctl_cluster_registry_version BEFORE UPDATE ON clusters
  FOR EACH ROW EXECUTE FUNCTION devctl_cluster_registry_version();
 INSERT INTO schema_version VALUES(12) ON CONFLICT DO NOTHING;
+
+-- Fixed, exclusive future windows share the existing reservation lock. The
+-- calendar record survives inactivity and links to a normal gateway session
+-- only when health/maintenance/lifecycle and its start time allow activation.
+CREATE TABLE IF NOT EXISTS scheduled_bookings (
+ id text PRIMARY KEY,
+ owner_id text NOT NULL REFERENCES developers(owner_id),
+ identity jsonb NOT NULL,
+ cluster_id text NOT NULL REFERENCES clusters(id),
+ starts_at timestamptz NOT NULL,
+ ends_at timestamptz NOT NULL,
+ timezone text NOT NULL,
+ state text NOT NULL DEFAULT 'SCHEDULED' CHECK(state IN ('SCHEDULED','BLOCKED','ACTIVE','COMPLETED','CANCELLED')),
+ session_id text UNIQUE REFERENCES sessions(id),
+ reason text NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ ended_at timestamptz,
+ idempotency_key text NOT NULL,
+ request_hash text NOT NULL,
+ UNIQUE(owner_id,idempotency_key),
+ CHECK(ends_at>starts_at),
+ CHECK((state IN ('COMPLETED','CANCELLED'))=(ended_at IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS scheduled_cluster_windows ON scheduled_bookings(cluster_id,starts_at,ends_at)
+ WHERE state IN ('SCHEDULED','BLOCKED','ACTIVE');
+CREATE INDEX IF NOT EXISTS scheduled_owner_windows ON scheduled_bookings(owner_id,starts_at,ends_at)
+ WHERE state IN ('SCHEDULED','BLOCKED','ACTIVE');
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS fixed_ends_at timestamptz;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS hard_ends_at timestamptz;
+INSERT INTO schema_version VALUES(13) ON CONFLICT DO NOTHING;

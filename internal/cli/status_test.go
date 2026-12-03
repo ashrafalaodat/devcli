@@ -60,9 +60,40 @@ func TestStatusShowsInactivityDeadlineWithoutRecordingActivity(t *testing.T) {
 				if !json.Valid(out.Bytes()) || !strings.Contains(out.String(), `"expires_at"`) {
 					t.Fatal("JSON status compatibility lost", out.String())
 				}
-			} else if !strings.Contains(out.String(), "AUTO-RELEASE (INACTIVE)") || !strings.Contains(out.String(), activity.Format(time.RFC3339)) || strings.Contains(out.String(), "until stop/logout") {
+			} else if !strings.Contains(out.String(), "ACCESS ENDS") || !strings.Contains(out.String(), "Inactivity") || !strings.Contains(out.String(), activity.Format(time.RFC3339)) || strings.Contains(out.String(), "until stop/logout") {
 				t.Fatal("human status did not explain inactivity release", out.String())
 			}
 		})
+	}
+}
+
+func TestStatusExplainsFixedAndHandoverDeadlines(t *testing.T) {
+	end := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	for _, fixed := range []bool{false, true} {
+		c, out := testAccessClient(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != "GET" || r.URL.Path != "/v1/sessions" {
+				t.Error("status performed unrelated operation")
+			}
+			session := model.Session{ID: sessionA, Cluster: "calendar", State: "ACTIVE", ExpiresAt: &end, HardEndsAt: &end}
+			if fixed {
+				session.FixedEndsAt = &end
+				session.ScheduledBookingID = "scheduled-fixture"
+			}
+			json.NewEncoder(w).Encode([]model.Session{session})
+		})
+		saveAccessTestToken(t, c)
+		root := newCommand(c)
+		root.PersistentPreRunE = nil
+		root.SetArgs([]string{"sessions", "--all"})
+		if err := root.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		rule := "Inactivity or handover"
+		if fixed {
+			rule = "Fixed scheduled window"
+		}
+		if !strings.Contains(out.String(), "HARD CUTOFF") || !strings.Contains(out.String(), rule) || !strings.Contains(out.String(), end.Format(time.RFC3339)) {
+			t.Fatal("status omitted fixed-window policy", out.String())
+		}
 	}
 }

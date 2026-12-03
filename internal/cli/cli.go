@@ -194,7 +194,7 @@ func newCommand(c *Client) *cobra.Command {
 			return c.print(cs)
 		}
 		w := tabwriter.NewWriter(c.Out, 0, 4, 2, ' ', 0)
-		fmt.Fprintln(w, "ID\tNAME\tAVAILABLE\tHEALTH\tSHAREABLE\tHOLDERS\tLABELS")
+		fmt.Fprintln(w, "ID\tNAME\tAVAILABLE\tHEALTH\tSHAREABLE\tHOLDERS\tLABELS\tRESERVED FROM\tRESERVED UNTIL")
 		for _, v := range cs {
 			names := []string{}
 			for _, s := range v.Participants {
@@ -205,7 +205,14 @@ func newCommand(c *Client) *cobra.Command {
 			if v.Health != nil {
 				health = v.Health.State
 			}
-			fmt.Fprintf(w, "%s\t%s\t%t\t%s\t%t\t%s\t%s\n", v.ID, v.Name, v.Available, health, v.Shareable, strings.Join(names, ", "), labels)
+			next, until := "—", "—"
+			if v.NextScheduledAt != nil {
+				next = v.NextScheduledAt.UTC().Format(time.RFC3339)
+			}
+			if v.ScheduledUntil != nil {
+				until = v.ScheduledUntil.UTC().Format(time.RFC3339)
+			}
+			fmt.Fprintf(w, "%s\t%s\t%t\t%s\t%t\t%s\t%s\t%s\t%s\n", v.ID, v.Name, v.Available, health, v.Shareable, strings.Join(names, ", "), labels, next, until)
 		}
 		return w.Flush()
 	}})
@@ -230,6 +237,9 @@ func newCommand(c *Client) *cobra.Command {
 			return fmt.Errorf("booking %s exists, but writing the stable gateway configuration failed: %w", out.ID, e)
 		}
 		fmt.Fprintln(c.Err, "Cluster booked. Your first booking becomes primary; additional bookings do not change the current primary.")
+		if out.HardEndsAt != nil {
+			fmt.Fprintf(c.Err, "Hard handover cutoff: %s. Activity cannot extend this booking past that time.\n", out.HardEndsAt.UTC().Format(time.RFC3339))
+		}
 		return c.print(out)
 	}}
 	start.Flags().StringVar(&cluster, "cluster", "", "Cluster ID or display name (otherwise automatic selection)")
@@ -262,7 +272,7 @@ func newCommand(c *Client) *cobra.Command {
 	}}
 	sessions.Flags().BoolVar(&all, "all", false, "Show team bookings and contact details")
 	root.AddCommand(sessions)
-	root.AddCommand(&cobra.Command{Use: "status [SESSION_ID]", Short: "Show bookings and their inactivity auto-release deadlines", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	root.AddCommand(&cobra.Command{Use: "status [SESSION_ID]", Short: "Show bookings, inactivity deadlines and fixed handover cutoffs", Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		if len(args) == 1 {
 			var out struct {
 				Session model.Session `json:"session"`
@@ -390,6 +400,7 @@ func newCommand(c *Client) *cobra.Command {
 	c.addGatewayCommands(root)
 	c.addAdmin(root)
 	c.addPATCommands(root)
+	c.addScheduledCommands(root)
 	return root
 }
 func sessionPath(id string) string { return "/v1/sessions/" + url.PathEscape(id) }

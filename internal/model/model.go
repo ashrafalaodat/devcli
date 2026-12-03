@@ -40,21 +40,26 @@ type Cluster struct {
 	HealthPolicyRevision    int64             `json:"health_policy_revision"`
 	Health                  *ClusterHealth    `json:"health,omitempty"`
 	LifecycleHolds          int               `json:"lifecycle_holds"`
+	NextScheduledAt         *time.Time        `json:"next_scheduled_at,omitempty"`
+	ScheduledUntil          *time.Time        `json:"scheduled_until,omitempty"`
 }
 type Session struct {
-	ID             string     `json:"id"`
-	Owner          string     `json:"owner"`
-	Name           string     `json:"name"`
-	DisplayName    string     `json:"display_name"`
-	Email          string     `json:"email,omitempty"`
-	Cluster        string     `json:"cluster"`
-	State          string     `json:"state"`
-	CreatedAt      time.Time  `json:"created_at"`
-	EndedAt        *time.Time `json:"ended_at,omitempty"`
-	ExpiresAt      *time.Time `json:"expires_at,omitempty"`
-	LastActivityAt *time.Time `json:"last_activity_at,omitempty"`
-	Reason         string     `json:"reason"`
-	Primary        bool       `json:"primary"`
+	ID                 string     `json:"id"`
+	Owner              string     `json:"owner"`
+	Name               string     `json:"name"`
+	DisplayName        string     `json:"display_name"`
+	Email              string     `json:"email,omitempty"`
+	Cluster            string     `json:"cluster"`
+	State              string     `json:"state"`
+	CreatedAt          time.Time  `json:"created_at"`
+	EndedAt            *time.Time `json:"ended_at,omitempty"`
+	ExpiresAt          *time.Time `json:"expires_at,omitempty"`
+	LastActivityAt     *time.Time `json:"last_activity_at,omitempty"`
+	Reason             string     `json:"reason"`
+	Primary            bool       `json:"primary"`
+	FixedEndsAt        *time.Time `json:"fixed_ends_at,omitempty"`
+	HardEndsAt         *time.Time `json:"hard_ends_at,omitempty"`
+	ScheduledBookingID string     `json:"scheduled_booking_id,omitempty"`
 }
 
 // DeveloperProfile is the server-wide reservation and primary selection for one

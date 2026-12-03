@@ -123,8 +123,8 @@ func run() error {
 		return e
 	}
 	srv := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10, BaseContext: func(net.Listener) context.Context { return ctx }}
-	// Monitoring mode is durable and disabled by default. The worker uses only
-	// registered server-side credentials, without booking or activity paths.
+	// Automatic monitoring uses registered server-side credentials without
+	// extending developer activity or creating reservations.
 	healthContext, stopHealth := context.WithCancel(ctx)
 	healthDone := make(chan struct{})
 	go func() {
@@ -157,7 +157,7 @@ func run() error {
 			case <-ticker.C:
 				task, done := context.WithTimeout(ctx, 10*time.Second)
 				if e := db.Expire(task); e != nil {
-					slog.Error("reservation expiry failed")
+					slog.Error("reservation expiry or scheduled handover failed")
 				}
 				if e := db.PruneWebSessions(task); e != nil {
 					slog.Error("browser session expiry failed")
