@@ -5,7 +5,7 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/model"
 )
 
 func (c *Client) printSessionTable(sessions []model.Session) error {

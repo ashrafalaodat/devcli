@@ -4,8 +4,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/testutil"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/testutil"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -38,8 +38,8 @@ type environment struct {
 
 func (e *environment) start() {
 	e.t.Helper()
-	e.backend = exec.Command(filepath.Join(e.root, "bin/devctld"))
-	e.backend.Env = append(os.Environ(), "DATABASE_URL="+e.dsn, "DEVCTL_LISTEN="+strings.TrimPrefix(strings.TrimPrefix(e.api, "http://"), "https://"), "DEVCTL_ISSUER="+e.issuer, "DEVCTL_MASTER_KEY="+e.key, "DEVCTL_DEV_HTTP=1", "DEVCTL_PUBLIC_URL="+e.api, "DEVCTL_TLS_CERT="+e.certFile, "DEVCTL_TLS_KEY="+e.keyFile, "DEVCTL_GATEWAY_CA_FILE="+e.caFile)
+	e.backend = exec.Command(filepath.Join(e.root, "bin/devctxd"))
+	e.backend.Env = append(os.Environ(), "DATABASE_URL="+e.dsn, "DEVCTX_LISTEN="+strings.TrimPrefix(strings.TrimPrefix(e.api, "http://"), "https://"), "DEVCTX_ISSUER="+e.issuer, "DEVCTX_MASTER_KEY="+e.key, "DEVCTX_DEV_HTTP=1", "DEVCTX_PUBLIC_URL="+e.api, "DEVCTX_TLS_CERT="+e.certFile, "DEVCTX_TLS_KEY="+e.keyFile, "DEVCTX_GATEWAY_CA_FILE="+e.caFile)
 	e.backend.Env = append(e.backend.Env, e.extraEnv...)
 	e.backend.Stdout = &e.log
 	e.backend.Stderr = &e.log
@@ -76,8 +76,8 @@ func (e *environment) stop() {
 	}
 }
 func (e *environment) command(dir string, args ...string) *exec.Cmd {
-	cmd := exec.Command(filepath.Join(e.root, "bin/devctl"), args...)
-	cmd.Env = append(os.Environ(), "DEVCTL_API="+e.api, "DEVCTL_ISSUER="+e.issuer, "DEVCTL_CONFIG_DIR="+dir, "DEVCTL_DEV_HTTP=1", "DEVCTL_DEV_TOKEN_FILE=1", "DEVCTL_NO_BROWSER=1", "DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent-devctl-e2e", "DEVCTL_API_CA_FILE="+e.caFile)
+	cmd := exec.Command(filepath.Join(e.root, "bin/devctx"), args...)
+	cmd.Env = append(os.Environ(), "DEVCTX_API="+e.api, "DEVCTX_ISSUER="+e.issuer, "DEVCTX_CONFIG_DIR="+dir, "DEVCTX_DEV_HTTP=1", "DEVCTX_DEV_TOKEN_FILE=1", "DEVCTX_NO_BROWSER=1", "DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent-devctx-e2e", "DEVCTX_API_CA_FILE="+e.caFile)
 	return cmd
 }
 func (e *environment) run(dir string, args ...string) []byte {
@@ -87,7 +87,7 @@ func (e *environment) run(dir string, args ...string) []byte {
 	cmd.Stderr = &stderr
 	raw, err := cmd.Output()
 	if err != nil {
-		e.t.Fatalf("devctl %v failed: %v %s", args, err, stderr.String())
+		e.t.Fatalf("devctx %v failed: %v %s", args, err, stderr.String())
 	}
 	return raw
 }
@@ -97,7 +97,7 @@ func (e *environment) reject(dir string, code int, args ...string) {
 	raw, err := cmd.CombinedOutput()
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != code {
-		e.t.Fatalf("devctl %v: expected exit %d, got %v %s", args, code, err, raw)
+		e.t.Fatalf("devctx %v: expected exit %d, got %v %s", args, code, err, raw)
 	}
 }
 func formAction(n *html.Node) string {
@@ -230,9 +230,9 @@ func session(t *testing.T, raw []byte) model.Session {
 }
 
 func TestEndToEnd(t *testing.T) {
-	issuer := os.Getenv("DEVCTL_TEST_ISSUER")
+	issuer := os.Getenv("DEVCTX_TEST_ISSUER")
 	if issuer == "" {
-		t.Skip("set DEVCTL_TEST_ISSUER and DEVCTL_TEST_DATABASE_URL; run make demo-test")
+		t.Skip("set DEVCTX_TEST_ISSUER and DEVCTX_TEST_DATABASE_URL; run make demo-test")
 	}
 	database, dsn := testutil.Database(t)
 	root, err := filepath.Abs("../..")

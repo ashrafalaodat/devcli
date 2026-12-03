@@ -13,18 +13,18 @@ import (
 	"testing"
 	"time"
 
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/store"
-	"devctl.local/devctl/internal/testutil"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/store"
+	"devctx.local/devctx/internal/testutil"
 	"k8s.io/client-go/tools/clientcmd"
 )
 
 // Real local Keycloak browser SSO and PostgreSQL exercise the same cookie/CSRF
 // API used by the label editor. Upstreams are disposable TLS protocol fixtures.
 func TestBrowserClusterLabels(t *testing.T) {
-	api, issuer := os.Getenv("DEVCTL_TEST_WEB_URL"), os.Getenv("DEVCTL_TEST_ISSUER")
+	api, issuer := os.Getenv("DEVCTX_TEST_WEB_URL"), os.Getenv("DEVCTX_TEST_ISSUER")
 	if api == "" || issuer == "" {
-		t.Skip("set DEVCTL_TEST_WEB_URL and DEVCTL_TEST_ISSUER with an approved browser callback")
+		t.Skip("set DEVCTX_TEST_WEB_URL and DEVCTX_TEST_ISSUER with an approved browser callback")
 	}
 	db, dsn := testutil.Database(t)
 	root, err := filepath.Abs("../..")
@@ -63,7 +63,7 @@ func TestBrowserClusterLabels(t *testing.T) {
 	if err != nil {
 		t.Fatal("invalid gateway test configuration")
 	}
-	secret := config.AuthInfos["devctl-personal-access"].Token
+	secret := config.AuthInfos["devctx-personal-access"].Token
 	var beforeCipher, beforeDigest []byte
 	var beforeExpiry time.Time
 	if err = db.Pool.QueryRow(t.Context(), "SELECT kubeconfig_ciphertext FROM clusters WHERE id='labels-first'").Scan(&beforeCipher); err != nil {

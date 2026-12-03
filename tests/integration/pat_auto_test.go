@@ -13,18 +13,18 @@ import (
 	"sync"
 	"testing"
 
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/store"
-	"devctl.local/devctl/internal/testutil"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/store"
+	"devctx.local/devctx/internal/testutil"
 	"k8s.io/client-go/tools/clientcmd"
 )
 
 // Uses real local Keycloak code/PKCE login, the actual CLI, native kubectl with
 // no helper on PATH, and two disposable HTTPS Kubernetes protocol fixtures.
 func TestBrowserAutoBooking(t *testing.T) {
-	api, issuer := os.Getenv("DEVCTL_TEST_WEB_URL"), os.Getenv("DEVCTL_TEST_ISSUER")
+	api, issuer := os.Getenv("DEVCTX_TEST_WEB_URL"), os.Getenv("DEVCTX_TEST_ISSUER")
 	if api == "" || issuer == "" {
-		t.Skip("set DEVCTL_TEST_WEB_URL and DEVCTL_TEST_ISSUER with an approved browser callback")
+		t.Skip("set DEVCTX_TEST_WEB_URL and DEVCTX_TEST_ISSUER with an approved browser callback")
 	}
 	db, dsn := testutil.Database(t)
 	root, err := filepath.Abs("../..")
@@ -59,7 +59,7 @@ func TestBrowserAutoBooking(t *testing.T) {
 		t.Fatal("creating a PAT booked a cluster", err)
 	}
 	config, err := clientcmd.Load([]byte(issued.Kubeconfig))
-	if err != nil || config.AuthInfos["devctl-personal-access"].Exec != nil {
+	if err != nil || config.AuthInfos["devctx-personal-access"].Exec != nil {
 		t.Fatal("browser configuration needs an installed helper", err)
 	}
 	var beforeDigest []byte

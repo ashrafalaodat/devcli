@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"devctl.local/devctl/internal/api"
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/api"
+	"devctx.local/devctx/internal/model"
 )
 
 func createAutomaticPersonal(t *testing.T, g *gatewayTest, region string) api.PATCreation {

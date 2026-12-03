@@ -1,4 +1,6 @@
-# devctl
+# devctx
+
+**Development context** for your team’s Kubernetes clusters.
 
 A Go backend and developer CLI, with a React and TypeScript browser UI, for reserving existing Kubernetes clusters through an authenticated gateway. PostgreSQL stores reservations, developer limits, primary selections, audit records and encrypted upstream kubeconfigs. Experimental SSO uses OIDC Authorization Code with PKCE and local Keycloak.
 
@@ -14,7 +16,7 @@ Original Kubernetes kubeconfigs remain on the backend. The gateway uses the impo
 ## Booking and selection rules
 
 - A new developer inherits the administrator's default maximum, initially **1**. An administrator can set an individual override from 1 through 100, or clear it to inherit the default. Both exclusive and shared bookings count toward the limit across every profile, browser, terminal and device for that SSO identity.
-- The first active booking becomes primary. Additional bookings leave the primary unchanged. Select another owned active booking in the UI or with `devctl select CLUSTER_ID`.
+- The first active booking becomes primary. Additional bookings leave the primary unchanged. Select another owned active booking in the UI or with `devctx select CLUSTER_ID`.
 - The backend resolves the primary for every Kubernetes request. Switching applies globally. Open watch, exec and port-forward connections to the previous primary are closed after the authorization recheck; operations already accepted by Kubernetes are not rolled back or migrated.
 - Stopping or expiring the primary promotes the oldest remaining active booking. With no primary, ordinary CLI access and manual-only PATs return **“no cluster is booked”**. An explicitly opted-in PAT can instead reserve a matching unused cluster on its next Kubernetes request. Login, setup, preference edits, token creation and refresh never allocate.
 - Bookings are exclusive by default. Another developer can join only after the controlling holder enables sharing. Sharing permits two holders by default, configurable per cluster from 2 through 10. Participants see names and contact information for manual coordination.
@@ -24,18 +26,26 @@ Original Kubernetes kubeconfigs remain on the backend. The gateway uses the impo
 - Unavailable requests fail immediately; this MVP does not queue. Requests with the same idempotency key and parameters return the original booking, including after it ends. Allocation, limits and primary changes use PostgreSQL transaction locks across backend instances.
 - Logout releases **all active bookings** belonging to that identity and clears the current login. Upcoming/waiting scheduled reservations remain, and logout **does not revoke PATs**. Other developers' bookings and Kubernetes workloads remain.
 
+## Upgrade from devctl
+
+The product is now **devctx — development context**. Use `devctx` for the CLI and `devctxd` for the backend. Build/install commands and client bundles use the new names. The build retains `devctl`/`devctld` aliases so existing exec kubeconfigs continue working; existing PAT kubeconfigs keep the same gateway URL and token.
+
+New settings use `DEVCTX_*`. Legacy `DEVCTL_*` settings remain supported when the matching canonical setting is absent, and a present canonical value takes priority even when empty for normal commands. An older exec kubeconfig invoked through the compatibility command keeps its own pinned login profile even when the parent shell has different canonical defaults. Existing matching login profiles and their OS credential-store accounts are reused without copying refresh tokens. `devctx shell install` updates an existing managed legacy shell block safely.
+
+Keep the original master key, database and identity-provider configuration. The demo preserves its existing Compose project/volumes and local OIDC realm/client/audience IDs; those technical `devctl` names intentionally remain stable because changing issuer identity would break ownership and logins. The public UI and local IdP display names use devctx. Webhook headers/callback signatures also retain their existing wire names. [ADR016](docs/adr-016.md) records these compatibility decisions.
+
 ## Upgrade to inactivity-based reservations
 
-Booking duration and manual renewal have been removed. Omit `--ttl` from `devctl start`; `devctl renew` and the old session-renewal API are retired. Existing active reservations receive one full inactivity grace window during migration, without resetting it on backend restart. For immediate bookings, the API’s `expires_at` reports the inactivity deadline capped by any scheduled handover; fixed scheduled sessions use their chosen end. PAT/access-token lifetimes remain independent.
+Booking duration and manual renewal have been removed. Omit `--ttl` from `devctx start`; `devctx renew` and the old session-renewal API are retired. Existing active reservations receive one full inactivity grace window during migration, without resetting it on backend restart. For immediate bookings, the API’s `expires_at` reports the inactivity deadline capped by any scheduled handover; fixed scheduled sessions use their chosen end. PAT/access-token lifetimes remain independent.
 
-Administrators can update the policy with `devctl admin settings --inactive-grace 4h --reason 'Team inactivity policy'` or in **Administration → People & policy**. Changes apply to current and future bookings; shortening the period may release already-idle reservations. [ADR006](docs/adr-006.md) records the activity rules.
+Administrators can update the policy with `devctx admin settings --inactive-grace 4h --reason 'Team inactivity policy'` or in **Administration → People & policy**. Changes apply to current and future bookings; shortening the period may release already-idle reservations. [ADR006](docs/adr-006.md) records the activity rules.
 
 ## Upgrade from session-specific kubeconfigs
 
 This version replaces session-specific URLs and fixed automatic bindings. Existing bookings are preserved, and the oldest active booking becomes primary. Existing per-booking PATs are revoked rather than silently granting wider access. Old `/k8s/sessions/...` and `/k8s/auto/...` configs must be replaced once:
 
 - Browser: sign in and download a new personal kubeconfig.
-- Full CLI: run `devctl setup` and use its printed path.
+- Full CLI: run `devctx setup` and use its printed path.
 
 After this one-time update, keep the same config across cluster selections and new bookings. Default limits apply to new bookings; users already above the new limit keep their existing reservations. No global `~/.kube/config` is overwritten. [ADR 005](docs/adr-005.md) records this change and supersedes older connection-flow decisions.
 
@@ -52,7 +62,7 @@ source .demo/env
 export PATH="$PWD/bin:$PATH"
 ```
 
-The backend runs on verified HTTPS **https://127.0.0.1:9090**, Keycloak on **http://127.0.0.1:8081**, and PostgreSQL on **127.0.0.1:54329**. Only the development issuer uses explicitly enabled loopback HTTP. The gateway CA and server certificate are generated under `.demo/tls`; the CLI trusts the public CA through `DEVCTL_API_CA_FILE`.
+The backend runs on verified HTTPS **https://127.0.0.1:9090**, Keycloak on **http://127.0.0.1:8081**, and PostgreSQL on **127.0.0.1:54329**. Only the development issuer uses explicitly enabled loopback HTTP. The gateway CA and server certificate are generated under `.demo/tls`; the CLI trusts the public CA through `DEVCTX_API_CA_FILE`.
 
 Development-only accounts:
 
@@ -77,7 +87,7 @@ ssh -L 9090:127.0.0.1:9090 \
     -L 18000:127.0.0.1:18000 user@SERVER
 ```
 
-Open the exact **https://127.0.0.1:9090/** address in the laptop browser and trust only the public `.demo/tls/ca.crt`. The browser flow uses ports 9090 and 8081; port 18000 is the CLI loopback callback. In the remote terminal, set `DEVCTL_NO_BROWSER=1`, then open the printed login URL unchanged on the laptop. Use the same browser and host throughout a login. Callback ports support one CLI browser login at a time.
+Open the exact **https://127.0.0.1:9090/** address in the laptop browser and trust only the public `.demo/tls/ca.crt`. The browser flow uses ports 9090 and 8081; port 18000 is the CLI loopback callback. In the remote terminal, set `DEVCTX_NO_BROWSER=1`, then open the printed login URL unchanged on the laptop. Use the same browser and host throughout a login. Callback ports support one CLI browser login at a time.
 
 ## Frontend development
 
@@ -94,12 +104,12 @@ The frontend source lives in `frontend/src/`: React components for overview, clu
 make frontend-dev
 
 # Terminal 2: start the backend with its development asset proxy enabled
-DEVCTL_FRONTEND_DEV_URL=http://127.0.0.1:5173 make demo-up
+DEVCTX_FRONTEND_DEV_URL=http://127.0.0.1:5173 make demo-up
 ```
 
 Open **https://127.0.0.1:9090/**, including when using the SSH tunnel above. Go proxies frontend source and the HMR WebSocket to Vite; authentication, cookies, CSRF, API calls and the Kubernetes gateway retain their existing HTTPS origin. Opening port5173 directly is not the application login flow. The proxy requires a loopback listener, public origin and Vite target. It is disabled unless explicitly configured.
 
-For a different backend development port, copy `frontend/.env.example` to `frontend/.env.local` and set `DEVCTL_FRONTEND_PUBLIC_ORIGIN` to that exact HTTPS origin, then restart Vite. Also update the backend public/listen settings and approved OIDC redirect; the frontend setting alone does not configure them. This variable controls development HMR connection settings, not credentials. Never put tokens, kubeconfigs or secrets in frontend environment variables or `VITE_*` values, which can be visible to browsers.
+For a different backend development port, copy `frontend/.env.example` to `frontend/.env.local` and set `DEVCTX_FRONTEND_PUBLIC_ORIGIN` to that exact HTTPS origin, then restart Vite. Also update the backend public/listen settings and approved OIDC redirect; the frontend setting alone does not configure them. This variable controls development HMR connection settings, not credentials. Never put tokens, kubeconfigs or secrets in frontend environment variables or `VITE_*` values, which can be visible to browsers.
 
 ```bash
 make frontend-check  # strict TypeScript and API/label unit tests
@@ -110,16 +120,16 @@ make build           # build frontend first, then Go CLI/backend
 
 Headless tests use installed Google Chrome when available, or Playwright Chromium. Install Chromium if necessary with `cd frontend && npm exec playwright install chromium`. The production browser suite verifies the restrictive CSP as well as developer/admin behavior, PAT policies, activity, sign-out and mobile layout.
 
-For normal operation, unset `DEVCTL_FRONTEND_DEV_URL` and run `make demo-up` again. Production serves only the embedded React bundle and retains the strict production CSP; no Vite or Node process is needed at runtime. Generated `internal/webui/assets/` files are tracked so Go-only consumers can still build the checked-in UI with `make backend-build`. Edit TypeScript/CSS source and regenerate these files before committing. The container build also builds the frontend before compiling Go. See [ADR009](docs/adr-009.md).
+For normal operation, unset `DEVCTX_FRONTEND_DEV_URL` and run `make demo-up` again. Production serves only the embedded React bundle and retains the strict production CSP; no Vite or Node process is needed at runtime. Generated `internal/webui/assets/` files are tracked so Go-only consumers can still build the checked-in UI with `make backend-build`. Edit TypeScript/CSS source and regenerate these files before committing. The container build also builds the frontend before compiling Go. See [ADR009](docs/adr-009.md).
 
 ## Two ways to connect
 
 | Client | Installation | Authentication | Booking controls |
 | --- | --- | --- | --- |
-| Full CLI | `devctl` | Short-lived access token and refresh token in the OS credential store | Full developer and approved administrator operations |
+| Full CLI | `devctx` | Short-lived access token and refresh token in the OS credential store | Full developer and approved administrator operations |
 | Browser | Stock kubectl only | Browser SSO, then one expiring and revocable personal gateway token | UI booking, primary selection and approved administrator operations |
 
-Both use `/k8s` and the same server-side primary selection. The separate kubectl subcommand executable and its installer/package have been removed; full CLI kubeconfigs still use the standard Kubernetes exec credential helper in `devctl`.
+Both use `/k8s` and the same server-side primary selection. The separate kubectl subcommand executable and its installer/package have been removed; full CLI kubeconfigs still use the standard Kubernetes exec credential helper in `devctx`.
 
 ### Full CLI
 
@@ -128,48 +138,48 @@ In the server terminal:
 ```bash
 source .demo/env
 export PATH="$PWD/bin:$PATH"
-export DEVCTL_NO_BROWSER=1  # for a server without a display
+export DEVCTX_NO_BROWSER=1  # for a server without a display
 
-devctl login
-devctl clusters
-devctl start               # book explicitly; the first booking becomes primary
-export KUBECONFIG="$(devctl setup)"
+devctx login
+devctx clusters
+devctx start               # book explicitly; the first booking becomes primary
+export KUBECONFIG="$(devctx setup)"
 kubectl get namespaces
 
-devctl sessions
-devctl status BOOKING_ID
-devctl share BOOKING_ID    # controlling holder permits sharing
-# devctl share BOOKING_ID --off
+devctx sessions
+devctx status BOOKING_ID
+devctx share BOOKING_ID    # controlling holder permits sharing
+# devctx share BOOKING_ID --off
 
 # After an administrator permits multiple held clusters:
-devctl start --cluster OTHER_CLUSTER
-devctl select OTHER_CLUSTER
+devctx start --cluster OTHER_CLUSTER
+devctx select OTHER_CLUSTER
 kubectl get namespaces    # same kubeconfig, now using the primary cluster
 
-devctl stop BOOKING_ID
+devctx stop BOOKING_ID
 ```
 
 `start` also supports `--selector region=eu,type=test`, `--cluster ID_OR_NAME`, and `--idempotency-key KEY`. Reuse the key only with the same parameters when retrying. The CLI prints its generated retry key to stderr. `--json` gives machine-readable results and diagnostics stay on stderr.
 
-`devctl kubeconfig` prints the stable config path without requiring a booking. `devctl exec -- kubectl get namespaces` runs a child with that config without changing the parent shell. `credential` is the exec helper used by kubectl; it emits only a v1 ExecCredential document and refreshes SSO tokens as needed. It never reserves a cluster. Interactive kubectl may request login when no usable login exists; noninteractive commands fail closed and require an explicit login first.
+`devctx kubeconfig` prints the stable config path without requiring a booking. `devctx exec -- kubectl get namespaces` runs a child with that config without changing the parent shell. `credential` is the exec helper used by kubectl; it emits only a v1 ExecCredential document and refreshes SSO tokens as needed. It never reserves a cluster. Interactive kubectl may request login when no usable login exists; noninteractive commands fail closed and require an explicit login first.
 
 To use the stable path in new shells, explicitly install shell integration:
 
 ```bash
-devctl shell install --shell bash  # also zsh or fish
+devctx shell install --shell bash  # also zsh or fish
 # For the current shell:
-eval "$(devctl shell init --shell bash)"
+eval "$(devctx shell init --shell bash)"
 ```
 
-Primary selection lives on the backend. Different terminals/devices using the same identity therefore share it; use separate SSO identities when independent selections are required. For two local logins, set different `DEVCTL_CONFIG_DIR` values before login (for example `.demo/alice` and `.demo/bob`). Profile isolation does not create independent booking limits or primary selections for the same identity.
+Primary selection lives on the backend. Different terminals/devices using the same identity therefore share it; use separate SSO identities when independent selections are required. For two local logins, set different `DEVCTX_CONFIG_DIR` values before login (for example `.demo/alice` and `.demo/bob`). Profile isolation does not create independent booking limits or primary selections for the same identity.
 
 ### Browser without another executable
 
 Sign in at **https://127.0.0.1:9090/**. Book an available cluster; the first becomes primary. **Access & tokens** can download your personal kubeconfig before or after booking. On the machine where the file is downloaded:
 
 ```bash
-chmod 600 /path/to/devctl-alice.yaml
-export KUBECONFIG=/path/to/devctl-alice.yaml
+chmod 600 /path/to/devctx-alice.yaml
+export KUBECONFIG=/path/to/devctx-alice.yaml
 kubectl get namespaces
 ```
 
@@ -180,24 +190,24 @@ PAT lifetime defaults to 8h with a 168h maximum. It does not refresh itself. Aut
 The full CLI can also manage native-kubectl credentials:
 
 ```bash
-devctl token create --name laptop --ttl 8h  # prints only a new private file path
-devctl token list
-devctl token create --name tests --auto-book --selector region=eu,environment=testing
-devctl token update PAT_ID --selector region=us,environment=development
-devctl token update PAT_ID --auto-book=false
-devctl token update PAT_ID --clear-selector  # keep the enabled setting; match any unused cluster
-devctl token revoke PAT_ID
+devctx token create --name laptop --ttl 8h  # prints only a new private file path
+devctx token list
+devctx token create --name tests --auto-book --selector region=eu,environment=testing
+devctx token update PAT_ID --selector region=us,environment=development
+devctx token update PAT_ID --auto-book=false
+devctx token update PAT_ID --clear-selector  # keep the enabled setting; match any unused cluster
+devctx token revoke PAT_ID
 ```
 
-Existing configurations authored by the removed standalone client must be replaced once: run `devctl setup` with the full CLI and use its printed path, or download a browser PAT config. Existing PAT kubeconfigs already use stock kubectl and remain valid. No installed user executables or shell startup files are removed automatically.
+Existing configurations authored by the removed standalone client must be replaced once: run `devctx setup` with the full CLI and use its printed path, or download a browser PAT config. Existing PAT kubeconfigs already use stock kubectl and remain valid. No installed user executables or shell startup files are removed automatically.
 
 ## Optional automatic booking with a PAT
 
-In **Access & tokens**, enable automatic booking when creating a credential and enter equality labels such as `region=eu,environment=testing`. Alternatively use `devctl token create --auto-book --selector region=eu,environment=testing`. Store the printed kubeconfig path privately and use ordinary kubectl. No extra local executable is required for a PAT configuration.
+In **Access & tokens**, enable automatic booking when creating a credential and enter equality labels such as `region=eu,environment=testing`. Alternatively use `devctx token create --auto-book --selector region=eu,environment=testing`. Store the printed kubeconfig path privately and use ordinary kubectl. No extra local executable is required for a PAT configuration.
 
-If the owner already has a primary, the gateway uses it regardless of this PAT’s selector. Otherwise an enabled, valid PAT transactionally reserves the first unused, nonmaintenance registered cluster matching every saved label, makes it primary and forwards the request. It never joins another developer’s shared booking automatically. Unused means no active devctl reservation; the backend does not inspect or remove Kubernetes workloads left behind. An empty selector permits any unused cluster. No matching capacity returns an actionable kubectl error; there is no queue, cluster creation or fallback outside the selector. Concurrent first requests share one reservation across backend instances. Administrator booking limits and normal inactivity expiry still apply.
+If the owner already has a primary, the gateway uses it regardless of this PAT’s selector. Otherwise an enabled, valid PAT transactionally reserves the first unused, nonmaintenance registered cluster matching every saved label, makes it primary and forwards the request. It never joins another developer’s shared booking automatically. Unused means no active devctx reservation; the backend does not inspect or remove Kubernetes workloads left behind. An empty selector permits any unused cluster. No matching capacity returns an actionable kubectl error; there is no queue, cluster creation or fallback outside the selector. Concurrent first requests share one reservation across backend instances. Administrator booking limits and normal inactivity expiry still apply.
 
-Use **Access & tokens → Your personal tokens → Edit policy** or `devctl token update PAT_ID` to change the enabled setting or replace/clear the selector. Changes are saved server-side and apply to the next allocation. The PAT ID, token, expiry and downloaded kubeconfig stay unchanged, and an existing primary is not switched or released. Owners edit their own records through SSO; administrators can edit another developer’s record with an audit reason (`--reason` in the CLI). Expired/revoked credentials cannot be edited. The same PAT cannot authenticate to its control endpoint.
+Use **Access & tokens → Your personal tokens → Edit policy** or `devctx token update PAT_ID` to change the enabled setting or replace/clear the selector. Changes are saved server-side and apply to the next allocation. The PAT ID, token, expiry and downloaded kubeconfig stay unchanged, and an existing primary is not switched or released. Owners edit their own records through SSO; administrators can edit another developer’s record with an audit reason (`--reason` in the CLI). Expired/revoked credentials cannot be edited. The same PAT cannot authenticate to its control endpoint.
 
 Automatic booking is off for existing and newly issued PATs unless explicitly enabled. A valid enabled PAT can book again after stop, inactivity expiry or logout on a later Kubernetes request; disable its automatic-booking setting or revoke it to prevent that capability. Already open streams for the ended booking close normally and are never migrated. The separate kubectl subcommand client has been removed; use the full CLI or browser. [ADR008](docs/adr-008.md) records the decision.
 
@@ -206,14 +216,14 @@ Automatic booking is off for existing and newly issued PATs unless explicitly en
 Use **Your workspace → Schedule booking** to reserve one whole cluster for a one-off start/end window. Choose a cluster or required labels and enter the dates/times in the displayed browser timezone. The upcoming team list shows owners, times, state and cancellation controls. This action remains available while you hold your current allowed cluster; the backend checks overlapping future windows rather than counting every future reservation against the limit.
 
 ```bash
-devctl schedule --cluster cluster-4617 \
+devctx schedule --cluster cluster-4617 \
   --start '2026-12-07T09:00:00+01:00' --end '2026-12-07T13:00:00+01:00' \
   --timezone Europe/Stockholm
-devctl schedules
-devctl schedules --all --json
-devctl cancel SCHEDULE_ID
+devctx schedules
+devctx schedules --all --json
+devctx cancel SCHEDULE_ID
 # Administrator cancellation requires an audit reason:
-devctl cancel SCHEDULE_ID --reason 'Reservation cancelled by agreement'
+devctx cancel SCHEDULE_ID --reason 'Reservation cancelled by agreement'
 ```
 
 The example reserves Monday09:00–13:00 in Stockholm. Replace its dates with your desired future window. Automatic selection supports `--selector region=eu,type=test` and commits to a specific cluster immediately. RFC3339 offsets make CLI times unambiguous. The browser rejects nonexistent/repeated local times during clock changes; use an explicit CLI offset when selecting a repeated time. The backend embeds IANA timezone data and stores UTC timestamps.
@@ -248,17 +258,17 @@ Changing credentials invalidates previous health results and ends gateway stream
 Lower booking-count limits never evict holders. Inactivity-period changes update current deadlines from their last activity; shortening the period can release idle bookings. Maintenance blocks new placement without ending current reservations. Administrative release updates primary selection using the same safe application state path as owner release; no Kubernetes workloads are removed.
 
 ```bash
-devctl admin settings
-devctl admin settings --max-bookings 2 --reason 'Permit two environments'
-devctl admin settings --inactive-grace 4h --reason 'Release clusters four hours after activity stops'
-devctl admin developers
-devctl admin limit OWNER_ID --max-bookings 3 --reason 'Integration testing'
-devctl admin limit OWNER_ID --reset --reason 'Use the team default'
+devctx admin settings
+devctx admin settings --max-bookings 2 --reason 'Permit two environments'
+devctx admin settings --inactive-grace 4h --reason 'Release clusters four hours after activity stops'
+devctx admin developers
+devctx admin limit OWNER_ID --max-bookings 3 --reason 'Integration testing'
+devctx admin limit OWNER_ID --reset --reason 'Use the team default'
 
-devctl admin maintenance CLUSTER_ID --reason 'Planned maintenance'
-devctl admin maintenance CLUSTER_ID --enabled=false --reason 'Maintenance complete'
-devctl admin release BOOKING_ID --reason 'Owner requested release'
-devctl admin deregister CLUSTER_ID --reason 'Retiring environment'
+devctx admin maintenance CLUSTER_ID --reason 'Planned maintenance'
+devctx admin maintenance CLUSTER_ID --enabled=false --reason 'Maintenance complete'
+devctx admin release BOOKING_ID --reason 'Owner requested release'
+devctx admin deregister CLUSTER_ID --reason 'Retiring environment'
 ```
 
 Deregistration removes the stored kubeconfig and hides the cluster from booking/availability lists. Historical bookings, idempotency keys and audit events retain archived public metadata. Repeating the command is safe. Retired IDs cannot be reused; register again with a new ID (the display name may be reused). No Kubernetes request is made, workloads remain, and PATs keep their independent validity. Database backups may still contain previous encrypted credentials until their retention period ends. [ADR007](docs/adr-007.md) records this choice.
@@ -270,11 +280,11 @@ The backend automatically monitors every live registered cluster. There is no Di
 Each registry row has a read-only **Health** indicator. Its Manage column contains only **Edit cluster…** and **Deregister…**; health checks run automatically without a request button. The fixed check profile and Maintenance section are part of **Edit cluster…**. The default `api-ready.v1` checks verified TLS, version, discovery and `/readyz`. An explicit `discovery-only.v1` exception omits readiness and displays that lower assurance. A readiness permission error never silently downgrades the profile. Checks create no Kubernetes resources or RBAC bindings, never use developer PATs and never extend booking activity.
 
 ```bash
-devctl clusters
-devctl admin cluster status CLUSTER_ID --json
-devctl admin cluster check CLUSTER_ID --reason 'Investigate API connectivity' --wait --timeout 2m
+devctx clusters
+devctx admin cluster status CLUSTER_ID --json
+devctx admin cluster check CLUSTER_ID --reason 'Investigate API connectivity' --wait --timeout 2m
 # Explicitly choose lower assurance only after reviewing endpoint permissions:
-devctl admin cluster profile CLUSTER_ID --profile discovery-only.v1 --reason 'Readiness access is unavailable for this approved identity'
+devctx admin cluster profile CLUSTER_ID --profile discovery-only.v1 --reason 'Readiness access is unavailable for this approved identity'
 ```
 
 Checks normally run every30 seconds with jitter, have a10-second total budget and become stale after90 seconds. Unknown, recovering, failed or stale checks block new bookings. Two consecutive passing cycles establish or restore eligibility. PAT fallback skips unhealthy candidates and continues to a healthy compatible cluster. Health failure does not switch a primary, evict a holder, clear maintenance or revoke access. A requested check is not a passing result; `--wait` waits for one completed cycle, which can still be `RECOVERING`. Failed checks return exit code4 with their safe status.
@@ -288,33 +298,33 @@ Administrators can use **Events & automations** to send selected business events
 First approve the receiver's exact origin in the backend deployment environment, then restart the backend normally:
 
 ```bash
-export DEVCTL_WEBHOOK_ALLOWED_ORIGINS='https://ci.example.test'
+export DEVCTX_WEBHOOK_ALLOWED_ORIGINS='https://ci.example.test'
 # Optional public trust bundle for an internal receiver:
-export DEVCTL_WEBHOOK_CA_FILE='/secure/public-ci-ca.pem'
+export DEVCTX_WEBHOOK_CA_FILE='/secure/public-ci-ca.pem'
 ```
 
 With no allowed origins and rules, no webhooks are sent. Create a disabled rule, configure its one-time signing secret on the receiver, and enable it after reviewing the configuration. The secret is the exact text used as the HMAC key; do not base64-decode it. Receiver URLs cannot contain credentials or query parameters. This first version supports signed receivers, not native provider-specific CI API adapters.
 
 ```bash
-devctl admin webhooks list
-devctl admin webhooks create --name 'Inventory updates' \
-  --url https://ci.example.test/devctl --event cluster_labels_update \
+devctx admin webhooks list
+devctx admin webhooks create --name 'Inventory updates' \
+  --url https://ci.example.test/devctx --event cluster_labels_update \
   --selector purpose=development --reason 'Prepare approved integration'
-devctl admin webhooks update WEBHOOK_ID --file rule.json \
+devctx admin webhooks update WEBHOOK_ID --file rule.json \
   --expected-version 1 --reason 'Enable the configured receiver'
-devctl admin webhooks runs
-devctl admin webhooks disable WEBHOOK_ID --reason 'Pause future events'
+devctx admin webhooks runs
+devctx admin webhooks disable WEBHOOK_ID --reason 'Pause future events'
 ```
 
-Notifications finish on HTTP 2xx. Only `cluster_idle`—the **last** shared booking ending—can hold a cluster for external work. Blocking requires an idempotent receiver; health verification runs automatically. Release/expiry atomically creates the hold; the worker sends a stable delivery ID, signature and private callback URL/token. The pipeline reports `{"outcome":"succeeded"}` with that operation token, then two fresh passing health cycles resolve the hold. Failure or timeout retains it. Manual maintenance and other holds remain independent. Existing workloads are not deleted by devctl.
+Notifications finish on HTTP 2xx. Only `cluster_idle`—the **last** shared booking ending—can hold a cluster for external work. Blocking requires an idempotent receiver; health verification runs automatically. Release/expiry atomically creates the hold; the worker sends a stable delivery ID, signature and private callback URL/token. The pipeline reports `{"outcome":"succeeded"}` with that operation token, then two fresh passing health cycles resolve the hold. Failure or timeout retains it. Manual maintenance and other holds remain independent. Existing workloads are not deleted by devctx.
 
 Receivers must deduplicate `Idempotency-Key`, validate signatures and launch work asynchronously. The callback's configured public gateway origin must be reachable from the receiver; a laptop-only SSH tunnel is not an inbound route for remote CI. Disabling/editing a rule changes future events, while queued deliveries keep their original configuration. No endpoint-test button or automatic pipeline cancellation is provided.
 
 Use the GUI's delivery history or audited CLI recovery after checking the external job:
 
 ```bash
-devctl admin webhooks retry DELIVERY_ID --expected-state FAILED --reason 'Retry the same delivery'
-devctl admin webhooks resolve DELIVERY_ID --expected-state TIMED_OUT \
+devctx admin webhooks retry DELIVERY_ID --expected-state FAILED --reason 'Retry the same delivery'
+devctx admin webhooks resolve DELIVERY_ID --expected-state TIMED_OUT \
   --confirmed-stopped --reason 'External owner confirmed work stopped; cluster reviewed'
 ```
 
@@ -323,13 +333,13 @@ Resolving does not cancel a pipeline. Requests already accepted by Kubernetes an
 ## Packaging and tests
 
 ```bash
-make client-package       # dist/devctl-client-<os>-<arch>.tar.gz
+make client-package       # dist/devctx-client-<os>-<arch>.tar.gz
 ```
 
 The archive contains one executable and `install.sh`. Supply approved API/issuer URLs and optional public CA:
 
 ```bash
-./install.sh --api https://devctl.example.test \
+./install.sh --api https://devctx.example.test \
   --issuer https://identity.example.test/realms/engineering \
   --ca-file /path/to/public-gateway-ca.pem --shell bash
 ```
@@ -352,31 +362,31 @@ Run `make demo-up` first. Tests use uniquely named PostgreSQL schemas and dispos
 | Backend variable | Meaning |
 | --- | --- |
 | `DATABASE_URL` | PostgreSQL URL; verified TLS outside the demo |
-| `DEVCTL_MASTER_KEY` | Base64 encoding of 32 random bytes, kept outside the database |
-| `DEVCTL_LISTEN` | Default `127.0.0.1:9090` |
-| `DEVCTL_PUBLIC_URL` | Exact public HTTPS origin used in the one stable gateway URL |
-| `DEVCTL_GATEWAY_CA_FILE` | Optional public PEM trust bundle; no private keys |
-| `DEVCTL_GATEWAY_RECHECK_INTERVAL` | Default `1s`, range `100ms` through `30s`; checks time out after `5s` |
-| `DEVCTL_TLS_CERT`, `DEVCTL_TLS_KEY` | HTTPS listener certificate/key |
-| `DEVCTL_ISSUER`, `DEVCTL_OIDC_CONFIG` | Trusted discovery, API audience, scopes and claim mappings |
-| `DEVCTL_WEB_CLIENT_ID` | Browser OIDC client, default `devctl-web` |
-| `DEVCTL_WEB_CLIENT_SECRET` | Optional confidential web-client secret; backend only |
-| `DEVCTL_WEB_SESSION_TTL` | Browser absolute lifetime, default `8h`, range `1m` through `168h` |
-| `DEVCTL_FRONTEND_DEV_URL` | Optional loopback Vite origin, e.g. `http://127.0.0.1:5173`; development only, unset in production |
-| `DEVCTL_WEBHOOK_ALLOWED_ORIGINS` | Comma-separated exact approved HTTPS receiver origins; empty by default |
-| `DEVCTL_WEBHOOK_CA_FILE` | Optional public PEM trust bundle for receiver TLS; no private keys |
-| `DEVCTL_DEV_WEBHOOK_LOOPBACK=1` | Owned local receiver fixtures only; requires a loopback listener and `DEVCTL_DEV_HTTP=1` |
-| `DEVCTL_DEV_HTTP=1` | Development-only loopback HTTP issuer allowance |
+| `DEVCTX_MASTER_KEY` | Base64 encoding of 32 random bytes, kept outside the database |
+| `DEVCTX_LISTEN` | Default `127.0.0.1:9090` |
+| `DEVCTX_PUBLIC_URL` | Exact public HTTPS origin used in the one stable gateway URL |
+| `DEVCTX_GATEWAY_CA_FILE` | Optional public PEM trust bundle; no private keys |
+| `DEVCTX_GATEWAY_RECHECK_INTERVAL` | Default `1s`, range `100ms` through `30s`; checks time out after `5s` |
+| `DEVCTX_TLS_CERT`, `DEVCTX_TLS_KEY` | HTTPS listener certificate/key |
+| `DEVCTX_ISSUER`, `DEVCTX_OIDC_CONFIG` | Trusted discovery, API audience, scopes and claim mappings |
+| `DEVCTX_WEB_CLIENT_ID` | Browser OIDC client, default `devctl-web` |
+| `DEVCTX_WEB_CLIENT_SECRET` | Optional confidential web-client secret; backend only |
+| `DEVCTX_WEB_SESSION_TTL` | Browser absolute lifetime, default `8h`, range `1m` through `168h` |
+| `DEVCTX_FRONTEND_DEV_URL` | Optional loopback Vite origin, e.g. `http://127.0.0.1:5173`; development only, unset in production |
+| `DEVCTX_WEBHOOK_ALLOWED_ORIGINS` | Comma-separated exact approved HTTPS receiver origins; empty by default |
+| `DEVCTX_WEBHOOK_CA_FILE` | Optional public PEM trust bundle for receiver TLS; no private keys |
+| `DEVCTX_DEV_WEBHOOK_LOOPBACK=1` | Owned local receiver fixtures only; requires a loopback listener and `DEVCTX_DEV_HTTP=1` |
+| `DEVCTX_DEV_HTTP=1` | Development-only loopback HTTP issuer allowance |
 
-The reservation inactivity period is a durable administrator setting, not a token lifetime or environment variable. `devctl admin settings` displays `inactivity_grace_period` and the default booking count. Reservation activity and expiry are persisted in PostgreSQL; backend restarts resume expiry checks.
+The reservation inactivity period is a durable administrator setting, not a token lifetime or environment variable. `devctx admin settings` displays `inactivity_grace_period` and the default booking count. Reservation activity and expiry are persisted in PostgreSQL; backend restarts resume expiry checks.
 
-Clients use `DEVCTL_API`, `DEVCTL_API_CA_FILE`, `DEVCTL_CONFIG_DIR` and optionally `DEVCTL_NO_BROWSER=1`. Authentication uses the OS credential store by default; `DEVCTL_DEV_TOKEN_FILE=1` explicitly enables the demo's private0600-file fallback. Never log tokens, cookies, exec credential output or original kubeconfig contents.
+Clients use `DEVCTX_API`, `DEVCTX_API_CA_FILE`, `DEVCTX_CONFIG_DIR` and optionally `DEVCTX_NO_BROWSER=1`. Authentication uses the OS credential store by default; `DEVCTX_DEV_TOKEN_FILE=1` explicitly enables the demo's private0600-file fallback. Never log tokens, cookies, exec credential output or original kubeconfig contents.
 
 Developers need network access to the gateway and IdP; the backend must reach the IdP and registered Kubernetes endpoints, possibly through a VPN. Run the backend outside the clusters it reserves. Both gateway and upstream Kubernetes TLS are verified. Proxies must support long-running responses, WebSocket/SPDY upgrades and the configured public host. Use private CA trust instead of bypassing verification.
 
 ### Troubleshooting kubectl discovery errors
 
-Messages from `memcache.go` about the server API group list mean discovery failed before kubectl could list workloads. The gateway's `/readyz` only checks the devctl service. Availability requires fresh passing cluster checks, but a passing observation cannot guarantee a later request. Check the cluster's Health indicator and the current primary in the browser or `devctl sessions`, then make bounded requests with the same kubeconfig:
+Messages from `memcache.go` about the server API group list mean discovery failed before kubectl could list workloads. The gateway's `/readyz` only checks the devctx service. Availability requires fresh passing cluster checks, but a passing observation cannot guarantee a later request. Check the cluster's Health indicator and the current primary in the browser or `devctx sessions`, then make bounded requests with the same kubeconfig:
 
 ```bash
 kubectl --request-timeout=10s get --raw=/version
@@ -389,3 +399,5 @@ A PAT with automatic booking enabled may create a booking if none exists, just a
 An administrator should compare these requests from the backend host using the approved original kubeconfig, keeping its credentials private. A TCP timeout before TLS points to endpoint availability, routing, VPN or firewall access; a certificate error requires the correct trusted CA or endpoint identity. Do not bypass TLS verification. If direct requests also fail, fixing kubectl's discovery cache or downloading another gateway config cannot restore upstream connectivity. A successful `/version` alone does not establish that all discovery endpoints or workload operations work.
 
 Corporate OIDC, desktop keyrings, production proxies/load and real-cluster workload behavior require deployment validation. Cluster permission isolation, resource accounting, queueing, automatic cleanup, upstream credential rotation, SAML and opaque provider access tokens remain deferred. The gateway's own opaque PATs are supported separately. See [security](docs/security.md), [organisation SSO checklist](docs/organisation-sso.md), [ADR005](docs/adr-005.md), [ADR006](docs/adr-006.md) and [OpenAPI](docs/openapi.json).
+
+Documentation screenshots captured before the rename retain their original branding as historical design records; the running UI uses devctx.

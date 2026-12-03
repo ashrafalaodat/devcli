@@ -3,8 +3,8 @@ package api_test
 import (
 	"bufio"
 	"context"
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/store"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/store"
 	"encoding/json"
 	"errors"
 	"fmt"

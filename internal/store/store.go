@@ -3,8 +3,8 @@ package store
 import (
 	"context"
 	"crypto/sha256"
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/scheduler"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/scheduler"
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"

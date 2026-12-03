@@ -2,11 +2,11 @@ package api
 
 import (
 	"context"
-	"devctl.local/devctl/internal/kube"
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/scheduler"
-	"devctl.local/devctl/internal/store"
-	"devctl.local/devctl/internal/webhook"
+	"devctx.local/devctx/internal/kube"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/scheduler"
+	"devctx.local/devctx/internal/store"
+	"devctx.local/devctx/internal/webhook"
 	"encoding/json"
 	"errors"
 	"io"
@@ -113,7 +113,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /v1/sessions/{id}/stop", func(w http.ResponseWriter, r *http.Request) {
 		e := s.Store.Stop(r.Context(), user(r), r.PathValue("id"), "holder ended booking; gateway requests denied; workloads retained", false)
 		if errors.Is(e, store.ErrForbidden) {
-			fail(w, http.StatusForbidden, "only the original session owner can stop this booking; check devctl whoami and your profile, or ask an administrator to release it")
+			fail(w, http.StatusForbidden, "only the original session owner can stop this booking; check devctx whoami and your profile, or ask an administrator to release it")
 			return
 		}
 		respond(w, e, map[string]string{"status": "released"})
@@ -126,7 +126,7 @@ func (s *Server) Handler() http.Handler {
 		fail(w, http.StatusGone, "per-booking connection metadata was removed; use /v1/connection")
 	})
 	m.HandleFunc("GET /v1/sessions/{id}/kubeconfig", func(w http.ResponseWriter, r *http.Request) {
-		fail(w, http.StatusGone, "raw kubeconfig delivery removed; use devctl kubeconfig for gateway configuration")
+		fail(w, http.StatusGone, "raw kubeconfig delivery removed; use devctx kubeconfig for gateway configuration")
 	})
 	m.HandleFunc("POST /v1/logout", func(w http.ResponseWriter, r *http.Request) {
 		e := s.Store.Logout(r.Context(), user(r))

@@ -2,10 +2,12 @@
 # Run the browser SSO/PAT integration test against a disposable local IdP.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/lib-demo.sh
+devctx_demo_inherit_legacy_env
 umask 077
 export TMPDIR="${TMPDIR:-$PWD/.demo/test-tmp}"
 mkdir -p "$TMPDIR"
-browser_test_stage="$(mktemp -d "$TMPDIR/devctl-browser-test.XXXXXX")"
+browser_test_stage="$(mktemp -d "$TMPDIR/devctx-browser-test.XXXXXX")"
 browser_test_container=""
 browser_test_cleanup() {
   if [[ -n "$browser_test_container" ]]; then
@@ -24,7 +26,7 @@ with open(sys.argv[1],'w') as f: json.dump(realm,f)
 PY
 chmod 644 "$browser_test_stage/realm.json"
 browser_test_container="$(docker --host=unix:///var/run/docker.sock run -d \
-  --label devctl.test=browser-sso \
+  --label devctx.test=browser-sso \
   -p 127.0.0.1:18081:8080 \
   -e KC_HOSTNAME=http://127.0.0.1:18081 \
   --mount "type=bind,src=$browser_test_stage/realm.json,dst=/opt/keycloak/data/import/devctl-realm.json,readonly" \
@@ -40,7 +42,7 @@ if [[ "$browser_test_ready" != 1 ]]; then
   docker --host=unix:///var/run/docker.sock logs --tail 50 "$browser_test_container" >&2
   exit 1
 fi
-export DEVCTL_TEST_DATABASE_URL="${DEVCTL_TEST_DATABASE_URL:-postgres://devctl:devctl-dev-only@127.0.0.1:54329/devctl?sslmode=disable}"
-export DEVCTL_TEST_ISSUER=http://127.0.0.1:18081/realms/devctl
-export DEVCTL_TEST_WEB_URL=https://127.0.0.1:19090
+export DEVCTX_TEST_DATABASE_URL="${DEVCTX_TEST_DATABASE_URL:-postgres://devctl:devctl-dev-only@127.0.0.1:54329/devctl?sslmode=disable}"
+export DEVCTX_TEST_ISSUER=http://127.0.0.1:18081/realms/devctl
+export DEVCTX_TEST_WEB_URL=https://127.0.0.1:19090
 go test -race ./tests/integration -run '^TestBrowser(Access|AutoBooking|ClusterLabels|ClusterEditor|ClusterHealth|ScheduledBookings|Webhooks)$' -count=1 -v

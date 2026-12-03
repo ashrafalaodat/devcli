@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/model"
 )
 
 func TestHealthAPIAuthenticationValidationAndReadOnlyObservations(t *testing.T) {
@@ -118,7 +118,7 @@ func TestHealthAPIDatabaseFailuresAreGeneric(t *testing.T) {
 		{"POST", "/v1/admin/clusters/cluster/health-check", `{"reason":"valid"}`},
 	} {
 		body := expectAPI(t, g, endpoint.method, endpoint.path, "admin", endpoint.body, 503)
-		for _, secret := range []string{"postgres://", "devctl-dev-only", "upstream-secret-only", "PRIVATE KEY", "SQLSTATE"} {
+		for _, secret := range []string{"postgres://", "devctx-dev-only", "upstream-secret-only", "PRIVATE KEY", "SQLSTATE"} {
 			if strings.Contains(string(body), secret) {
 				t.Fatal("health API exposed internal configuration")
 			}

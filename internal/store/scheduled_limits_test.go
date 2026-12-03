@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/model"
 )
 
 func TestScheduledPeakUsesHalfOpenConcurrentWindows(t *testing.T) {

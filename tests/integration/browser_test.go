@@ -16,10 +16,10 @@ import (
 	"testing"
 	"time"
 
-	"devctl.local/devctl/internal/kube"
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/store"
-	"devctl.local/devctl/internal/testutil"
+	"devctx.local/devctx/internal/kube"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/store"
+	"devctx.local/devctx/internal/testutil"
 	"github.com/google/uuid"
 	"golang.org/x/net/html"
 	"k8s.io/client-go/tools/clientcmd"
@@ -78,7 +78,7 @@ func (e *environment) browserLogin(username string, approved bool) *browserSessi
 	}
 	origin, _ := url.Parse(e.api)
 	for _, cookie := range c.Jar.Cookies(origin) {
-		if strings.Contains(cookie.Name, "devctl") && (strings.Contains(cookie.Value, "eyJ") || len(cookie.Value) != 43) {
+		if strings.HasPrefix(cookie.Name, "__Host-devctl-") && (strings.Contains(cookie.Value, "eyJ") || len(cookie.Value) != 43) {
 			e.t.Fatal("OAuth token or malformed cookie exposed to browser")
 		}
 	}
@@ -116,10 +116,10 @@ func (e *environment) browserRequest(b *browserSession, method, path string, bod
 // Uses real Keycloak code/PKCE login and stock kubectl with no installed helper.
 // Registration points only at a disposable TLS Kubernetes fixture.
 func TestBrowserAccess(t *testing.T) {
-	api := os.Getenv("DEVCTL_TEST_WEB_URL")
-	issuer := os.Getenv("DEVCTL_TEST_ISSUER")
+	api := os.Getenv("DEVCTX_TEST_WEB_URL")
+	issuer := os.Getenv("DEVCTX_TEST_ISSUER")
 	if api == "" || issuer == "" {
-		t.Skip("set DEVCTL_TEST_WEB_URL and DEVCTL_TEST_ISSUER with an approved devctl-web callback")
+		t.Skip("set DEVCTX_TEST_WEB_URL and DEVCTX_TEST_ISSUER with an approved devctl-web callback")
 	}
 	db, dsn := testutil.Database(t)
 	root, err := filepath.Abs("../..")
@@ -161,10 +161,10 @@ func TestBrowserAccess(t *testing.T) {
 	if err != nil {
 		t.Fatal("invalid downloaded kubeconfig")
 	}
-	if len(cfg.AuthInfos) != 1 || cfg.AuthInfos["devctl-personal-access"].Exec != nil || !strings.HasPrefix(cfg.AuthInfos["devctl-personal-access"].Token, "dcpat_") {
+	if len(cfg.AuthInfos) != 1 || cfg.AuthInfos["devctx-personal-access"].Exec != nil || !strings.HasPrefix(cfg.AuthInfos["devctx-personal-access"].Token, "dcpat_") {
 		t.Fatal("download requires helper or missing PAT")
 	}
-	if cfg.Clusters["devctl-gateway"].Server != e.api+"/k8s" || issued.PAT.Scope != "kubernetes:primary" {
+	if cfg.Clusters["devctx-gateway"].Server != e.api+"/k8s" || issued.PAT.Scope != "kubernetes:primary" {
 		t.Fatal("download contains old session routing")
 	}
 	kubectl, err := exec.LookPath("kubectl")
@@ -389,7 +389,7 @@ func TestBrowserAccess(t *testing.T) {
 	if err != nil {
 		t.Fatal("invalid preserved kubeconfig")
 	}
-	preservedSecret := preservedConfig.AuthInfos["devctl-personal-access"].Token
+	preservedSecret := preservedConfig.AuthInfos["devctx-personal-access"].Token
 	expectVersion("v1.36.0-browser-b")
 	e.browserRequest(alice, "POST", "/auth/logout", nil, 200)
 	e.browserRequest(alice, "GET", "/web/session", nil, 401)

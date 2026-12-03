@@ -4,8 +4,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/testutil"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/testutil"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -150,9 +150,9 @@ func (e *environment) firstPrimaryKubectl(dir, config, username string, wantSucc
 }
 
 func TestStablePrimaryKubectlWorkflow(t *testing.T) {
-	issuer := os.Getenv("DEVCTL_TEST_ISSUER")
+	issuer := os.Getenv("DEVCTX_TEST_ISSUER")
 	if issuer == "" {
-		t.Skip("set DEVCTL_TEST_ISSUER and DEVCTL_TEST_DATABASE_URL")
+		t.Skip("set DEVCTX_TEST_ISSUER and DEVCTX_TEST_DATABASE_URL")
 	}
 	database, dsn := testutil.Database(t)
 	root, err := filepath.Abs("../..")
@@ -211,6 +211,53 @@ func TestStablePrimaryKubectlWorkflow(t *testing.T) {
 	a := session(t, env.run(alice, "start", "--cluster", "alpha"))
 	if raw := env.primaryKubectl(alice, path, "get", "--raw=/version"); !bytes.Contains(raw, []byte("alpha")) {
 		t.Fatal("first booking was not primary")
+	}
+	// An existing kubeconfig embeds the old executable name and DEVCTL_ tuple.
+	// Both it and a newly generated file must retain Alice's profile even when
+	// kubectl inherits another logged-in identity and conflicting shell defaults.
+	legacyConfig, err := clientcmd.Load(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, user := range legacyConfig.AuthInfos {
+		user.Exec.Command = filepath.Join(root, "bin", "devctl")
+		legacyFields := 0
+		for i := range user.Exec.Env {
+			if strings.HasPrefix(user.Exec.Env[i].Name, "DEVCTX_") {
+				user.Exec.Env[i].Name = "DEVCTL_" + strings.TrimPrefix(user.Exec.Env[i].Name, "DEVCTX_")
+				legacyFields++
+			}
+		}
+		if legacyFields != 6 {
+			t.Fatal("legacy exec fixture did not include its complete pinned configuration")
+		}
+	}
+	legacyRaw, err := clientcmd.Write(*legacyConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyPath := filepath.Join(t.TempDir(), "legacy-exec-kubeconfig.yaml")
+	if err = os.WriteFile(legacyPath, legacyRaw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	wrongOIDC, _ := json.Marshal(map[string]string{"issuer": "https://unrelated.identity.invalid", "client_id": "unrelated-cli", "audience": "unrelated-api"})
+	for _, configPath := range []string{legacyPath, path} {
+		requestCtx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+		command := exec.CommandContext(requestCtx, "kubectl", "--kubeconfig", configPath, "--cache-dir", filepath.Join(t.TempDir(), "cache"), "--request-timeout=10s", "get", "--raw=/version")
+		command.Env = env.command(admin).Env
+		for _, prefix := range []string{"DEVCTX_", "DEVCTL_"} {
+			for key, value := range map[string]string{"CONFIG_DIR": admin, "OIDC_CONFIG": string(wrongOIDC), "ISSUER": "https://unrelated.identity.invalid", "API_CA_FILE": filepath.Join(t.TempDir(), "unrelated-missing-ca.pem"), "DEV_HTTP": "0", "DEV_TOKEN_FILE": "0"} {
+				command.Env = append(command.Env, prefix+key+"="+value)
+			}
+		}
+		result, requestErr := command.CombinedOutput()
+		cancel()
+		if requestErr != nil || !bytes.Contains(result, []byte("alpha")) {
+			t.Fatal("kubeconfig exec failed to preserve its intended identity/profile; response withheld", requestErr)
+		}
+	}
+	if saved, err := os.ReadFile(legacyPath); err != nil || !bytes.Equal(saved, legacyRaw) {
+		t.Fatal("using a legacy exec file modified it", err)
 	}
 	env.reject(alice, 4, "start", "--cluster", "beta")
 	env.run(admin, "admin", "settings", "--max-bookings", "2", "--reason", "primary workflow test")

@@ -2,9 +2,9 @@ package store_test
 
 import (
 	"context"
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/store"
-	"devctl.local/devctl/internal/testutil"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/store"
+	"devctx.local/devctx/internal/testutil"
 	"errors"
 	"fmt"
 	"sync"

@@ -25,7 +25,7 @@ func IsLoopbackHost(host string) bool {
 func developmentOrigin(raw string) (*url.URL, error) {
 	target, err := url.Parse(raw)
 	if err != nil || target.Host == "" || target.User != nil || target.Opaque != "" || target.RawPath != "" || target.RawQuery != "" || target.Fragment != "" || (target.Path != "" && target.Path != "/") || (target.Scheme != "http" && target.Scheme != "https") || !IsLoopbackHost(target.Hostname()) {
-		return nil, errors.New("DEVCTL_FRONTEND_DEV_URL must be a loopback HTTP or HTTPS origin without credentials, a path, query or fragment")
+		return nil, errors.New("DEVCTX_FRONTEND_DEV_URL must be a loopback HTTP or HTTPS origin without credentials, a path, query or fragment")
 	}
 	return target, nil
 }

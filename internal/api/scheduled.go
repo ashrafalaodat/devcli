@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/scheduler"
-	"devctl.local/devctl/internal/store"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/scheduler"
+	"devctx.local/devctx/internal/store"
 )
 
 func scheduledResponse(w http.ResponseWriter, err error, code int, value any) {

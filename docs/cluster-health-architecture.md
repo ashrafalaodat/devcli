@@ -69,10 +69,10 @@ A successful blocking lifecycle callback creates a fresh verification barrier: o
 Approved users can read `GET /v1/clusters/{id}/health` and safe cluster-list summaries. Administrators can request a coalesced check using `POST /v1/admin/clusters/{id}/health-check` with an audit reason. This queues work and never accepts an asserted passing result or caller-provided endpoint.
 
 ```bash
-devctl clusters
-devctl admin cluster status CLUSTER_ID --json
-devctl admin cluster check CLUSTER_ID --reason 'Investigate connectivity' --wait --timeout 2m
-devctl admin cluster profile CLUSTER_ID --profile discovery-only.v1 --reason 'Reviewed readiness permission exception'
+devctx clusters
+devctx admin cluster status CLUSTER_ID --json
+devctx admin cluster check CLUSTER_ID --reason 'Investigate connectivity' --wait --timeout 2m
+devctx admin cluster profile CLUSTER_ID --profile discovery-only.v1 --reason 'Reviewed readiness permission exception'
 ```
 
 A completed cycle may still be `RECOVERING`; CLI waiting does not promise passing health after one request. Failed checks return exit code4. The Slate registry shows Health separately from Placement and Holders. The Health indicator shows the latest automatic result, while check-profile configuration remains in the cluster editor. The Manage column contains only Edit cluster and Deregister; the editor includes a Maintenance section. There is no manual health-request action in the GUI. Current holders retain release, selection and contact controls during an outage. Browser mutations require authentication, administrator authorization, exact Origin and CSRF protection.

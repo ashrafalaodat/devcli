@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"devctl.local/devctl/internal/auth"
+	"devctx.local/devctx/internal/auth"
 	"k8s.io/client-go/tools/clientcmd"
 )
 
@@ -31,9 +31,9 @@ users:
 
 func TestProfileInitializationScrubsOnlyKnownLegacyCopies(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("DEVCTL_CONFIG_DIR", root)
+	t.Setenv("DEVCTX_CONFIG_DIR", root)
 	config := auth.DefaultConfig("https://identity.example.test")
-	first, e := newLoginStore("https://devctl.example.test", config)
+	first, e := newLoginStore("https://devctx.example.test", config)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -58,7 +58,7 @@ func TestProfileInitializationScrubsOnlyKnownLegacyCopies(t *testing.T) {
 	if e = os.WriteFile(public, safe, 0600); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = newLoginStore("https://devctl.example.test", config); e != nil {
+	if _, e = newLoginStore("https://devctx.example.test", config); e != nil {
 		t.Fatal(e)
 	}
 	for _, path := range []string{legacy, active} {

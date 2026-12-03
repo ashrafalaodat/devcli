@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"devctl.local/devctl/internal/kube"
-	"devctl.local/devctl/internal/store"
+	"devctx.local/devctx/internal/kube"
+	"devctx.local/devctx/internal/store"
 )
 
 type Policy struct {

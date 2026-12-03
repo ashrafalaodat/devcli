@@ -3,8 +3,8 @@ package cli
 import (
 	"bytes"
 	"context"
-	"devctl.local/devctl/internal/auth"
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/auth"
+	"devctx.local/devctx/internal/model"
 	"encoding/json"
 	"encoding/pem"
 	"github.com/spf13/cobra"
@@ -27,10 +27,10 @@ const sessionB = "s-12345678-1234-1234-1234-123456789abd"
 
 func testGatewayClient(t *testing.T, handler http.HandlerFunc) (*Client, *bytes.Buffer) {
 	t.Helper()
-	t.Setenv("DEVCTL_CONFIG_DIR", t.TempDir())
-	t.Setenv("DEVCTL_DEV_TOKEN_FILE", "1")
-	t.Setenv("DEVCTL_DEV_HTTP", "1")
-	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent-devctl-gateway-test")
+	t.Setenv("DEVCTX_CONFIG_DIR", t.TempDir())
+	t.Setenv("DEVCTX_DEV_TOKEN_FILE", "1")
+	t.Setenv("DEVCTX_DEV_HTTP", "1")
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent-devctx-gateway-test")
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	store, e := newLoginStore(server.URL, auth.DefaultConfig("http://127.0.0.1:8081/realms/devctl"))
@@ -44,8 +44,8 @@ func testGatewayClient(t *testing.T, handler http.HandlerFunc) (*Client, *bytes.
 	return &Client{URL: server.URL, Login: store, HTTP: server.Client(), Out: out, Err: io.Discard}, out
 }
 func TestShellInstallIsExplicitIdempotentAndQuotesPath(t *testing.T) {
-	t.Setenv("DEVCTL_CONFIG_DIR", filepath.Join(t.TempDir(), "profile's $(touch should-not-run)"))
-	t.Setenv("DEVCTL_DEV_HTTP", "1")
+	t.Setenv("DEVCTX_CONFIG_DIR", filepath.Join(t.TempDir(), "profile's $(touch should-not-run)"))
+	t.Setenv("DEVCTX_DEV_HTTP", "1")
 	login, e := newLoginStore("http://127.0.0.1:8080", auth.DefaultConfig("http://127.0.0.1:8081/realms/devctl"))
 	if e != nil {
 		t.Fatal(e)
@@ -105,8 +105,8 @@ func TestShellQuotingForFishAndZsh(t *testing.T) {
 	if e != nil {
 		t.Skip("zsh not installed")
 	}
-	t.Setenv("DEVCTL_CONFIG_DIR", filepath.Join(t.TempDir(), value))
-	t.Setenv("DEVCTL_DEV_HTTP", "1")
+	t.Setenv("DEVCTX_CONFIG_DIR", filepath.Join(t.TempDir(), value))
+	t.Setenv("DEVCTX_DEV_HTTP", "1")
 	login, e := newLoginStore("http://127.0.0.1:8080", auth.DefaultConfig("http://127.0.0.1:8081/realms/devctl"))
 	if e != nil {
 		t.Fatal(e)
@@ -146,8 +146,8 @@ func TestStableSetupIsOfflinePrivateAndReplacesRetiredBinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	credential := cfg.AuthInfos["devctl"].Exec
-	if cfg.Clusters["devctl"].Server != c.URL+"/k8s" || cfg.CurrentContext != "devctl" || credential == nil || strings.Join(credential.Args, "|") != "--api|"+c.URL+"|credential" || credential.InteractiveMode != "IfAvailable" {
+	credential := cfg.AuthInfos["devctx"].Exec
+	if cfg.Clusters["devctx"].Server != c.URL+"/k8s" || cfg.CurrentContext != "devctx" || credential == nil || strings.Join(credential.Args, "|") != "--api|"+c.URL+"|credential" || credential.InteractiveMode != "IfAvailable" {
 		t.Fatal("config does not use stable developer gateway")
 	}
 	if bytes.Contains(first, []byte("/sessions/")) || bytes.Contains(first, []byte("--auto")) || bytes.Contains(first, []byte("--session")) || bytes.Contains(first, []byte("token:")) {
@@ -236,7 +236,7 @@ func TestPrimarySwitchPreservesKubeconfigAndCallsServerOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	before, _ := os.ReadFile(path)
-	root := &cobra.Command{Use: "devctl", SilenceErrors: true, SilenceUsage: true}
+	root := &cobra.Command{Use: "devctx", SilenceErrors: true, SilenceUsage: true}
 	c.addGatewayCommands(root)
 	root.SetArgs([]string{"select", "cluster-b"})
 	if err = root.Execute(); err != nil {

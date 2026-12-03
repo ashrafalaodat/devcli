@@ -8,9 +8,9 @@ import (
 	"io"
 	"net/http"
 
-	"devctl.local/devctl/internal/kube"
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/store"
+	"devctx.local/devctx/internal/kube"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/store"
 )
 
 // decodeClusterLabels refuses null and duplicate keys instead of allowing

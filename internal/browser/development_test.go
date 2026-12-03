@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"devctl.local/devctl/internal/webui"
+	"devctx.local/devctx/internal/webui"
 )
 
 func TestDevelopmentFrontendRequiresLoopbackPublicOrigin(t *testing.T) {

@@ -17,16 +17,16 @@ import (
 	"testing"
 	"time"
 
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/store"
-	"devctl.local/devctl/internal/testutil"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/store"
+	"devctx.local/devctx/internal/testutil"
 	"k8s.io/client-go/tools/clientcmd"
 )
 
 // Real local Keycloak and PostgreSQL exercise calendar/CSRF boundaries. The
 // Kubernetes endpoint is an owned TLS protocol fixture; no real cluster changes.
 func TestBrowserScheduledBookings(t *testing.T) {
-	api, issuer := os.Getenv("DEVCTL_TEST_WEB_URL"), os.Getenv("DEVCTL_TEST_ISSUER")
+	api, issuer := os.Getenv("DEVCTX_TEST_WEB_URL"), os.Getenv("DEVCTX_TEST_ISSUER")
 	if api == "" || issuer == "" {
 		t.Skip("set disposable browser integration configuration")
 	}
@@ -89,7 +89,7 @@ func TestBrowserScheduledBookings(t *testing.T) {
 		if os.WriteFile(path, []byte(issued.Kubeconfig), 0600) != nil {
 			t.Fatal("could not write private fixture config")
 		}
-		return path, config.AuthInfos["devctl-personal-access"].Token
+		return path, config.AuthInfos["devctx-personal-access"].Token
 	}
 	alicePath, alicePAT := issue(alice)
 	bobPath, _ := issue(bob)

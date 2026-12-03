@@ -23,7 +23,7 @@ const navigation: Array<{id: Section; label: string; short: string; icon: string
 ];
 
 function Brand() {
-  return <a className="brand" href="/" aria-label="devctl home"><span className="brand-symbol"><Icon name="terminal" size={23}/></span><span>devctl</span><span className="brand-dot" aria-hidden="true"/></a>;
+  return <a className="brand" href="/" aria-label="devctx home" title="devctx — development context"><span className="brand-symbol"><Icon name="terminal" size={23}/></span><span>devctx</span><span className="brand-dot" aria-hidden="true"/></a>;
 }
 
 function Welcome() {
@@ -34,10 +34,10 @@ function Welcome() {
         <div className="signin-illustration" aria-hidden="true"><div className="illustration-cluster"><Icon name="cluster" size={35}/><span>Cluster</span></div><span className="illustration-line"/><div className="illustration-primary"><Icon name="check"/><span>Your primary</span></div></div>
         <div className="signin-points"><span><Icon name="lock"/>Exclusive by default</span><span><Icon name="people"/>Share when you choose</span></div>
       </section>
-      <section className="signin-form" aria-labelledby="signin-title"><span className="signin-emblem"><Icon name="terminal" size={25}/></span><p className="eyebrow">WELCOME TO DEVCTL</p><h2 id="signin-title">Your workspace is waiting.</h2><p>Sign in with your organisation to reserve an environment and connect your tools.</p><a className="button primary full-width" href="/auth/login">Continue with organisation SSO <Icon name="arrow"/></a><p className="field-help">Your administrator controls who can sign in.</p>
-        <ol className="signin-steps"><li><span>01</span><div><strong>Book an environment</strong><p>Choose a cluster or let devctl find a match.</p></div></li><li><span>02</span><div><strong>Connect your tools</strong><p>Use a personal kubeconfig or the full CLI.</p></div></li><li><span>03</span><div><strong>Keep building</strong><p>Activity keeps your selected booking reserved.</p></div></li></ol>
+      <section className="signin-form" aria-labelledby="signin-title"><span className="signin-emblem"><Icon name="terminal" size={25}/></span><p className="eyebrow">WELCOME TO DEVCTX</p><h2 id="signin-title">Your workspace is waiting.</h2><p>Sign in with your organisation to reserve an environment and connect your tools.</p><a className="button primary full-width" href="/auth/login">Continue with organisation SSO <Icon name="arrow"/></a><p className="field-help">Your administrator controls who can sign in.</p>
+        <ol className="signin-steps"><li><span>01</span><div><strong>Book an environment</strong><p>Choose a cluster or let devctx find a match.</p></div></li><li><span>02</span><div><strong>Connect your tools</strong><p>Use a personal kubeconfig or the full CLI.</p></div></li><li><span>03</span><div><strong>Keep building</strong><p>Activity keeps your selected booking reserved.</p></div></li></ol>
       </section>
-    </main><footer className="signin-footer"><span>Whole-cluster reservations</span><span>Original cluster credentials stay on the backend.</span></footer>
+    </main><footer className="signin-footer"><span>Development context · whole-cluster reservations</span><span>Original cluster credentials stay on the backend.</span></footer>
   </div>;
 }
 
@@ -154,7 +154,7 @@ function WorkspaceApplication() {
   return <>
     <a className="skip-link" href="#main">Skip to content</a>
     <div id="notification" className={`notification${notification ? notification.error ? ' error' : '' : ' hidden'}`} role={notification?.error ? 'alert' : 'status'} aria-live="polite">{notification && <><Icon name={notification.error ? 'warning' : 'check'}/><span>{notification.message}</span><button className="button icon-button" aria-label="Dismiss notification" onClick={() => setNotification(null)}><Icon name="close"/></button></>}</div>
-    {loading ? <div className="bootstrap"><Brand/><main id="main" role="status" aria-live="polite"><span className="loading-mark" aria-hidden="true"/><h1>Loading your workspace…</h1><p>Connecting to devctl.</p></main></div>
+    {loading ? <div className="bootstrap"><Brand/><main id="main" role="status" aria-live="polite"><span className="loading-mark" aria-hidden="true"/><h1>Loading your workspace…</h1><p>Connecting to devctx.</p></main></div>
       : bootstrapError ? <div className="bootstrap"><Brand/><main id="main"><section className="panel bootstrap-error" role="alert"><Icon name="warning" size={28}/><h1>Unable to load your workspace</h1><p>{bootstrapError}</p><button className="button primary" onClick={() => setAttempt(value => value + 1)}><Icon name="refresh"/>Retry connection</button></section></main></div>
       : !pages || !user ? <Welcome/>
       : <div id="workspace" className="workspace slate">

@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/store"
-	"devctl.local/devctl/internal/testutil"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/store"
+	"devctx.local/devctx/internal/testutil"
 	"k8s.io/client-go/tools/clientcmd"
 	clientapi "k8s.io/client-go/tools/clientcmd/api"
 )
@@ -71,9 +71,9 @@ func newHealthFixture(t *testing.T, readiness int) (*healthFixture, string) {
 }
 
 func TestBrowserClusterHealth(t *testing.T) {
-	api, issuer := os.Getenv("DEVCTL_TEST_WEB_URL"), os.Getenv("DEVCTL_TEST_ISSUER")
+	api, issuer := os.Getenv("DEVCTX_TEST_WEB_URL"), os.Getenv("DEVCTX_TEST_ISSUER")
 	if api == "" || issuer == "" {
-		t.Skip("set DEVCTL_TEST_WEB_URL and DEVCTL_TEST_ISSUER for the disposable browser health integration")
+		t.Skip("set DEVCTX_TEST_WEB_URL and DEVCTX_TEST_ISSUER for the disposable browser health integration")
 	}
 	db, dsn := testutil.Database(t)
 	root, err := filepath.Abs("../..")
@@ -101,7 +101,7 @@ func TestBrowserClusterHealth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	secret := config.AuthInfos["devctl-personal-access"].Token
+	secret := config.AuthInfos["devctx-personal-access"].Token
 	getHealth := func(id string) model.ClusterHealth {
 		t.Helper()
 		var value model.ClusterHealth
@@ -189,7 +189,7 @@ func TestBrowserClusterHealth(t *testing.T) {
 	}
 	ownerConfig, _ := clientcmd.Load([]byte(own.Kubeconfig))
 	ownerRequest, _ := http.NewRequest(http.MethodGet, e.api+"/k8s/version", nil)
-	ownerRequest.Header.Set("Authorization", "Bearer "+ownerConfig.AuthInfos["devctl-personal-access"].Token)
+	ownerRequest.Header.Set("Authorization", "Bearer "+ownerConfig.AuthInfos["devctx-personal-access"].Token)
 	ownerResponse, err := e.gatewayClient().Do(ownerRequest)
 	if err != nil {
 		t.Fatal(err)

@@ -3,7 +3,7 @@ package store
 import (
 	"context"
 
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/model"
 )
 
 // Current windows hold placement even while their activation is blocked. Future

@@ -3,8 +3,12 @@ import {defineConfig, loadEnv} from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig(({mode, command}) => {
-  const env = loadEnv(mode, process.cwd(), 'DEVCTL_FRONTEND_');
-  const publicOrigin = new URL(process.env.DEVCTL_FRONTEND_PUBLIC_ORIGIN || env.DEVCTL_FRONTEND_PUBLIC_ORIGIN || 'https://127.0.0.1:9090');
+  const env = loadEnv(mode, process.cwd(), ['DEVCTX_FRONTEND_', 'DEVCTL_FRONTEND_']);
+  // Prefer the renamed setting, while existing local HMR configuration keeps
+  // working. An explicitly empty new setting selects the normal default.
+  const configuredOrigin = process.env.DEVCTX_FRONTEND_PUBLIC_ORIGIN ?? env.DEVCTX_FRONTEND_PUBLIC_ORIGIN
+    ?? process.env.DEVCTL_FRONTEND_PUBLIC_ORIGIN ?? env.DEVCTL_FRONTEND_PUBLIC_ORIGIN;
+  const publicOrigin = new URL(configuredOrigin || 'https://127.0.0.1:9090');
   return {
     base: command === 'build' ? '/assets/' : '/',
     plugins: [react()],

@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/scheduler"
-	"devctl.local/devctl/internal/store"
-	"devctl.local/devctl/internal/testutil"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/scheduler"
+	"devctx.local/devctx/internal/store"
+	"devctx.local/devctx/internal/testutil"
 )
 
 func registerLabelled(t *testing.T, s *store.Store, id string, labels map[string]string) {

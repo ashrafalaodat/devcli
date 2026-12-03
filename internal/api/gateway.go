@@ -16,10 +16,10 @@ import (
 	"strings"
 	"time"
 
-	"devctl.local/devctl/internal/kube"
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/scheduler"
-	"devctl.local/devctl/internal/store"
+	"devctx.local/devctx/internal/kube"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/scheduler"
+	"devctx.local/devctx/internal/store"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 )
@@ -32,13 +32,13 @@ type Connection struct {
 func ValidatePublicURL(raw string) error {
 	u, e := url.Parse(raw)
 	if e != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.RawPath != "" {
-		return errors.New("invalid DEVCTL_PUBLIC_URL")
+		return errors.New("invalid DEVCTX_PUBLIC_URL")
 	}
 	if u.Path != "" && u.Path != "/" {
-		return errors.New("DEVCTL_PUBLIC_URL must be an origin without a path")
+		return errors.New("DEVCTX_PUBLIC_URL must be an origin without a path")
 	}
 	if u.Scheme != "https" {
-		return errors.New("DEVCTL_PUBLIC_URL requires HTTPS")
+		return errors.New("DEVCTX_PUBLIC_URL requires HTTPS")
 	}
 	return nil
 }
@@ -130,7 +130,7 @@ func gatewayFailure(w http.ResponseWriter, e error) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.WriteHeader(http.StatusForbidden)
-		_, _ = io.WriteString(w, "no cluster is booked; book a cluster in the web UI or with devctl start\n")
+		_, _ = io.WriteString(w, "no cluster is booked; book a cluster in the web UI or with devctx start\n")
 	case errors.Is(e, store.ErrNotFound):
 		gatewayStatus(w, 404, "NotFound", "primary booking was not found")
 	case errors.Is(e, store.ErrForbidden):
@@ -184,7 +184,7 @@ func (s *Server) gateway(w http.ResponseWriter, r *http.Request) {
 	}
 	rawToken, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok || rawToken == "" {
-		gatewayStatus(w, 401, "Unauthorized", "devctl access token or PAT required")
+		gatewayStatus(w, 401, "Unauthorized", "devctx access token or PAT required")
 		return
 	}
 	setup, cancelSetup := context.WithTimeout(r.Context(), 20*time.Second)

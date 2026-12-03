@@ -2,7 +2,8 @@ package cli
 
 import (
 	"context"
-	"devctl.local/devctl/internal/kube"
+	envconfig "devctx.local/devctx/internal/config"
+	"devctx.local/devctx/internal/kube"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -71,10 +72,10 @@ func (c *Client) gatewayConfig(connection Connection) ([]byte, error) {
 		return nil, err
 	}
 	cfg := clientapi.NewConfig()
-	cfg.CurrentContext = "devctl"
-	cfg.Clusters["devctl"] = &clientapi.Cluster{Server: connection.Server, CertificateAuthorityData: ca}
-	cfg.Contexts["devctl"] = &clientapi.Context{Cluster: "devctl", AuthInfo: "devctl"}
-	cfg.AuthInfos["devctl"] = &clientapi.AuthInfo{Exec: &clientapi.ExecConfig{APIVersion: "client.authentication.k8s.io/v1", Command: executable, Args: []string{"--api", c.URL, "credential"}, Env: vars, InteractiveMode: clientapi.IfAvailableExecInteractiveMode}}
+	cfg.CurrentContext = "devctx"
+	cfg.Clusters["devctx"] = &clientapi.Cluster{Server: connection.Server, CertificateAuthorityData: ca}
+	cfg.Contexts["devctx"] = &clientapi.Context{Cluster: "devctx", AuthInfo: "devctx"}
+	cfg.AuthInfos["devctx"] = &clientapi.AuthInfo{Exec: &clientapi.ExecConfig{APIVersion: "client.authentication.k8s.io/v1", Command: executable, Args: []string{"--api", c.URL, "credential"}, Env: vars, InteractiveMode: clientapi.IfAvailableExecInteractiveMode}}
 	return clientcmd.Write(*cfg)
 }
 
@@ -130,8 +131,8 @@ func (c *Client) selectionLock(ctx context.Context) (func(), error) {
 }
 
 // Keep a deliberately inactive kubeconfig instead of removing the path. Shells
-// remain pointed at devctl and never accidentally fall back to ~/.kube/config.
-var inactiveConfig = []byte("apiVersion: v1\nkind: Config\ncurrent-context: devctl-no-active-session\nclusters: []\nusers: []\ncontexts: []\n")
+// remain pointed at devctx and never accidentally fall back to ~/.kube/config.
+var inactiveConfig = []byte("apiVersion: v1\nkind: Config\ncurrent-context: devctx-no-active-session\nclusters: []\nusers: []\ncontexts: []\n")
 
 func (c *Client) clearActive(ctx context.Context) error {
 	unlock, err := c.selectionLock(ctx)
@@ -163,7 +164,7 @@ func (c *Client) ensureActivePath(ctx context.Context) error {
 
 func shellName(value string) (string, error) {
 	if value == "" {
-		value = filepath.Base(os.Getenv("SHELL"))
+		value = filepath.Base(envconfig.Getenv("SHELL"))
 		if value == "" || value == "." {
 			value = "bash"
 		}
@@ -191,14 +192,14 @@ func (c *Client) executionEnvironment() ([]clientapi.ExecEnvVar, error) {
 	// Explicit nonsecret configuration prevents a new shell's unrelated defaults
 	// from switching the credential helper to a different login/profile.
 	vars := []clientapi.ExecEnvVar{
-		{Name: "DEVCTL_CONFIG_DIR", Value: filepath.Dir(c.Login.Dir)},
-		{Name: "DEVCTL_OIDC_CONFIG", Value: string(oidc)},
-		{Name: "DEVCTL_ISSUER", Value: c.Login.Config.Issuer},
-		{Name: "DEVCTL_DEV_HTTP", Value: "0"},
-		{Name: "DEVCTL_DEV_TOKEN_FILE", Value: "0"},
-		{Name: "DEVCTL_API_CA_FILE", Value: c.APICAFile},
+		{Name: "DEVCTX_CONFIG_DIR", Value: filepath.Dir(c.Login.Dir)},
+		{Name: "DEVCTX_OIDC_CONFIG", Value: string(oidc)},
+		{Name: "DEVCTX_ISSUER", Value: c.Login.Config.Issuer},
+		{Name: "DEVCTX_DEV_HTTP", Value: "0"},
+		{Name: "DEVCTX_DEV_TOKEN_FILE", Value: "0"},
+		{Name: "DEVCTX_API_CA_FILE", Value: c.APICAFile},
 	}
-	if os.Getenv("DEVCTL_DEV_HTTP") == "1" {
+	if c.Login.DevHTTP {
 		vars[3].Value = "1"
 	}
 	if c.Login.DevFile {
@@ -219,7 +220,7 @@ func (c *Client) shellInit(ctx context.Context, shell string) (string, error) {
 	if e != nil {
 		return "", e
 	}
-	vars = append(vars, clientapi.ExecEnvVar{Name: "DEVCTL_API", Value: c.URL}, clientapi.ExecEnvVar{Name: "KUBECONFIG", Value: c.activePath()})
+	vars = append(vars, clientapi.ExecEnvVar{Name: "DEVCTX_API", Value: c.URL}, clientapi.ExecEnvVar{Name: "KUBECONFIG", Value: c.activePath()})
 	var snippet strings.Builder
 	for _, v := range vars {
 		if shell == "fish" {
@@ -231,13 +232,22 @@ func (c *Client) shellInit(ctx context.Context, shell string) (string, error) {
 	return snippet.String(), nil
 }
 
-const shellBlockStart = "# >>> devctl gateway >>>"
-const shellBlockEnd = "# <<< devctl gateway <<<"
+const shellBlockStart = "# >>> devctx gateway >>>"
+const shellBlockEnd = "# <<< devctx gateway <<<"
+const legacyShellBlockStart = "# >>> devctl gateway >>>"
+const legacyShellBlockEnd = "# <<< devctl gateway <<<"
 
 func updateShellRC(raw []byte, snippet string) ([]byte, error) {
 	text := string(raw)
-	start := strings.Index(text, shellBlockStart)
-	end := strings.Index(text, shellBlockEnd)
+	startMarker, endMarker := shellBlockStart, shellBlockEnd
+	if strings.Contains(text, legacyShellBlockStart) || strings.Contains(text, legacyShellBlockEnd) {
+		if strings.Contains(text, shellBlockStart) || strings.Contains(text, shellBlockEnd) {
+			return nil, errors.New("shell rc contains both legacy and current gateway blocks; choose one profile before installing")
+		}
+		startMarker, endMarker = legacyShellBlockStart, legacyShellBlockEnd
+	}
+	start := strings.Index(text, startMarker)
+	end := strings.Index(text, endMarker)
 	block := shellBlockStart + "\n" + snippet + shellBlockEnd + "\n"
 	if start < 0 && end < 0 {
 		if len(text) > 0 && !strings.HasSuffix(text, "\n") {
@@ -245,14 +255,14 @@ func updateShellRC(raw []byte, snippet string) ([]byte, error) {
 		}
 		return []byte(text + block), nil
 	}
-	if start < 0 || end < start || strings.Count(text, shellBlockStart) != 1 || strings.Count(text, shellBlockEnd) != 1 ||
+	if start < 0 || end < start || strings.Count(text, startMarker) != 1 || strings.Count(text, endMarker) != 1 ||
 		(start > 0 && text[start-1] != '\n') ||
-		start+len(shellBlockStart) >= len(text) || text[start+len(shellBlockStart)] != '\n' ||
+		start+len(startMarker) >= len(text) || text[start+len(startMarker)] != '\n' ||
 		(end > 0 && text[end-1] != '\n') ||
-		(end+len(shellBlockEnd) < len(text) && text[end+len(shellBlockEnd)] != '\n') {
-		return nil, errors.New("shell rc has an incomplete or duplicate devctl block; repair it before installing")
+		(end+len(endMarker) < len(text) && text[end+len(endMarker)] != '\n') {
+		return nil, errors.New("shell rc has an incomplete or duplicate devctx block; repair it before installing")
 	}
-	end += len(shellBlockEnd)
+	end += len(endMarker)
 	if end < len(text) && text[end] == '\n' {
 		end++
 	}
@@ -273,17 +283,25 @@ func (c *Client) installShell(ctx context.Context, shell, rcFile string) (string
 		case "bash":
 			rcFile = filepath.Join(home, ".bashrc")
 		case "zsh":
-			dotdir := os.Getenv("ZDOTDIR")
+			dotdir := envconfig.Getenv("ZDOTDIR")
 			if dotdir == "" {
 				dotdir = home
 			}
 			rcFile = filepath.Join(dotdir, ".zshrc")
 		case "fish":
-			root := os.Getenv("XDG_CONFIG_HOME")
+			root := envconfig.Getenv("XDG_CONFIG_HOME")
 			if root == "" {
 				root = filepath.Join(home, ".config")
 			}
-			rcFile = filepath.Join(root, "fish", "conf.d", "devctl.fish")
+			rcFile = filepath.Join(root, "fish", "conf.d", "devctx.fish")
+			if _, err := os.Lstat(rcFile); os.IsNotExist(err) {
+				legacy := filepath.Join(root, "fish", "conf.d", "devctl.fish")
+				if _, err := os.Lstat(legacy); err == nil {
+					rcFile = legacy
+				} else if !os.IsNotExist(err) {
+					return "", err
+				}
+			}
 		}
 	}
 	rcFile, e = filepath.Abs(rcFile)
@@ -349,12 +367,12 @@ func (c *Client) addGatewayCommands(root *cobra.Command) {
 	init.Flags().StringVar(&initShell, "shell", "", "bash, zsh, or fish (defaults to SHELL)")
 	shell.AddCommand(init)
 	var installShell, rcFile string
-	install := &cobra.Command{Use: "install", Short: "Add or update a bounded devctl block in the selected shell rc file", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
+	install := &cobra.Command{Use: "install", Short: "Add or update a bounded devctx block in the selected shell rc file", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
 		path, e := c.installShell(cmd.Context(), installShell, rcFile)
 		if e != nil {
 			return e
 		}
-		fmt.Fprintln(c.Err, "Installed devctl gateway selection. Source the rc file or open a new shell to activate it.")
+		fmt.Fprintln(c.Err, "Installed devctx gateway selection. Source the rc file or open a new shell to activate it.")
 		return c.print(map[string]string{"rc_file": path, "kubeconfig": c.activePath()})
 	}}
 	install.Flags().StringVar(&installShell, "shell", "", "bash, zsh, or fish (defaults to SHELL)")

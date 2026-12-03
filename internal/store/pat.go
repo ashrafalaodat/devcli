@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/model"
 	"github.com/google/uuid"
 )
 

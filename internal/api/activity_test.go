@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/model"
 )
 
 func activitySession(t *testing.T, g *gatewayTest, id string) model.Session {

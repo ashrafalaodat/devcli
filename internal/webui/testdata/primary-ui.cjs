@@ -287,6 +287,8 @@ const server = http.createServer(async (req, res) => {
     await context.route('**/*', guardNetwork); const page = await context.newPage(); observe(page);
     await page.clock.install({time: new Date(fixtureStartedAt)});
     await page.goto(origin, {waitUntil: 'domcontentloaded'}); await page.locator('#workspace').waitFor({state: 'visible'});
+    assert.equal(await page.title(), 'devctx · Development context');
+    assert.equal(await page.getByRole('link', {name: 'devctx home', exact: true}).filter({visible: true}).first().innerText(), 'devctx');
     await page.locator('#primary-summary').getByRole('heading', {name: 'Cluster A', exact: true}).waitFor();
     assert.equal(await page.locator('[data-section^="admin-"]').count(), 0, 'developers must not receive administration navigation');
     assert.equal(await page.locator('#identity img').count(), 0, 'identity text must be escaped');
@@ -295,7 +297,8 @@ const server = http.createServer(async (req, res) => {
     assert.equal(await page.getByRole('button',{name:'Book a cluster',exact:true}).filter({visible:true}).first().isDisabled(),true,'reached booking limits must block new placement in the UI');
     assert.match(await page.locator('#booking-limit-help').innerText(),/limit is reached.*administrator/i);
     assert.equal(await page.getByRole('button', {name: 'Renew lease', exact: true}).count(), 0);
-    assert.equal((await page.locator('body').textContent()).includes('kubectl devctl'), false, 'standalone plugin instructions remain removed');
+    assert.equal((await page.locator('body').textContent()).includes('kubectl devctx'), false, 'standalone plugin instructions remain removed');
+    assert.equal((await page.locator('body').textContent()).includes('kubectl devctl'), false, 'legacy standalone plugin instructions remain removed');
     assert.equal(await page.getByRole('heading', {name: 'kubectl plugin', exact: true}).count(), 0);
     const activity = () => mutation('/v1/activity');
     await page.clock.runFor(90000); assert.equal(activity().length, 0, 'idle open tabs must not renew reservations');
@@ -409,6 +412,7 @@ const server = http.createServer(async (req, res) => {
     const downloadPending = page.waitForEvent('download');
     await create.getByRole('button', {name: 'Create & download', exact: true}).click();
     const download = await downloadPending; const content = fs.readFileSync(await download.path(), 'utf8');
+    assert.equal(download.suggestedFilename(), 'devctx-alice.yaml', 'new downloads use the renamed product without changing credential contents');
     await create.waitFor({state: 'hidden'});
     assert.ok(content.includes('https://gateway.example.test/k8s')); assert.equal(content.includes('/sessions/'), false); assert.equal(content.includes('refresh_token'), false);
     assert.equal(state.primary, null); assert.equal(state.sessions.filter(value => value.state === 'ACTIVE').length, 0, 'creation does not allocate');
@@ -592,7 +596,7 @@ const server = http.createServer(async (req, res) => {
     maintenance=await openLabels('ui-registered');await maintenance.locator('#cluster-edit-placement').selectOption('enabled');await maintenance.locator('#cluster-label-reason').fill('  UI maintenance off  ');await maintenance.getByRole('button',{name:'Save cluster',exact:true}).click();await maintenance.waitFor({state:'hidden'});
     assert.equal(maintenanceUpdates().at(-1).body.maintenance,false);assert.equal(maintenanceUpdates().at(-1).body.expected_version,2);assert.equal(maintenanceUpdates().at(-1).body.reason,'UI maintenance off');
 
-    // Labels are devctl placement metadata, not Kubernetes object mutations.
+    // Labels are devctx placement metadata, not Kubernetes object mutations.
     // A fixed base snapshot prevents a background refresh or a concurrent
     // administrator from silently replacing the draft being reviewed.
     const labelMutationStart=state.mutations.length;

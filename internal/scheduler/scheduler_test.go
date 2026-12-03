@@ -1,7 +1,7 @@
 package scheduler
 
 import (
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/model"
 	"testing"
 	"time"
 )

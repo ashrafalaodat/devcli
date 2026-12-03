@@ -2,7 +2,7 @@ package cli
 
 import (
 	"context"
-	"devctl.local/devctl/internal/auth"
+	"devctx.local/devctx/internal/auth"
 	"golang.org/x/oauth2"
 	"os"
 	"path/filepath"
@@ -12,9 +12,9 @@ import (
 
 func TestPrivateFilesAndSessionPaths(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("DEVCTL_CONFIG_DIR", root)
-	t.Setenv("DEVCTL_DEV_TOKEN_FILE", "1")
-	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent-devctl-test")
+	t.Setenv("DEVCTX_CONFIG_DIR", root)
+	t.Setenv("DEVCTX_DEV_TOKEN_FILE", "1")
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent-devctx-test")
 	s, e := newLoginStore("http://127.0.0.1:8080", auth.DefaultConfig("http://127.0.0.1:8081"))
 	if e != nil {
 		t.Fatal(e)

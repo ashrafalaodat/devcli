@@ -5,7 +5,8 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
-	"devctl.local/devctl/internal/auth"
+	"devctx.local/devctx/internal/auth"
+	envconfig "devctx.local/devctx/internal/config"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -31,35 +32,113 @@ type loginStore struct {
 	Dir, Account string
 	Config       auth.Config
 	DevFile      bool
+	DevHTTP      bool
+}
+
+// The credential-store service is a persistence identifier, not product copy.
+// Keeping it stable lets existing refresh tokens and logout work across names.
+const loginKeyringService = "devctl"
+
+func loginAccount(api string, c auth.Config, root string) string {
+	h := sha256.Sum256([]byte(api + "\x00" + c.Issuer + "\x00" + c.ClientID + "\x00" + root))
+	return hex.EncodeToString(h[:16])
+}
+
+// Reuse a matching legacy default profile in place. Its absolute root is part
+// of the keyring account hash, and its auth lock must still serialize refreshes
+// with existing clients. New installations use the canonical devctx directory.
+func defaultLoginRoot(configHome, api string, c auth.Config, allowFile bool) (string, error) {
+	canonical, err := filepath.Abs(filepath.Join(configHome, "devctx"))
+	if err != nil {
+		return "", err
+	}
+	legacy := ""
+	for _, name := range []string{"devctx", "devctl"} {
+		root, err := filepath.Abs(filepath.Join(configHome, name))
+		if err != nil {
+			return "", err
+		}
+		account := loginAccount(api, c, root)
+		dir := filepath.Join(root, account)
+		_, err = os.Lstat(dir)
+		if err == nil {
+			present, err := profileHasLogin(dir, account, allowFile)
+			if err != nil {
+				return "", err
+			}
+			if present {
+				return root, nil
+			}
+			if name == "devctl" {
+				legacy = root
+			}
+			continue
+		}
+		if !os.IsNotExist(err) {
+			return "", errors.New("existing login profile is unavailable; check its permissions")
+		}
+	}
+	// An empty canonical setup directory must not shadow the older profile's
+	// gateway/lock state even when its credential store is temporarily locked.
+	if legacy != "" {
+		return legacy, nil
+	}
+	return canonical, nil
+}
+
+func profileHasLogin(dir, account string, allowFile bool) (bool, error) {
+	if raw, err := keyring.Get(loginKeyringService, account); err == nil && raw != "" {
+		return true, nil
+	}
+	if !allowFile {
+		return false, nil
+	}
+	info, err := os.Lstat(filepath.Join(dir, "tokens.json"))
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, errors.New("existing login credential file is unavailable")
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
+		return false, errors.New("development token file must be a regular private file (0600)")
+	}
+	return true, nil
 }
 
 func newLoginStore(api string, c auth.Config) (*loginStore, error) {
-	root := os.Getenv("DEVCTL_CONFIG_DIR")
+	return newLoginStoreWithEnvironment(api, c, envconfig.Getenv)
+}
+
+func newLoginStoreWithEnvironment(api string, c auth.Config, getenv func(string) string) (*loginStore, error) {
+	root := getenv("DEVCTX_CONFIG_DIR")
 	if root == "" {
 		d, e := os.UserConfigDir()
 		if e != nil {
 			return nil, e
 		}
-		root = filepath.Join(d, "devctl")
+		root, e = defaultLoginRoot(d, api, c, getenv("DEVCTX_DEV_TOKEN_FILE") == "1")
+		if e != nil {
+			return nil, e
+		}
 	}
 	root, e := filepath.Abs(root)
 	if e != nil {
 		return nil, e
 	}
-	h := sha256.Sum256([]byte(api + "\x00" + c.Issuer + "\x00" + c.ClientID + "\x00" + root))
-	account := hex.EncodeToString(h[:16])
+	account := loginAccount(api, c, root)
 	dir := filepath.Join(root, account)
 	if e := os.MkdirAll(dir, 0700); e != nil {
 		return nil, e
 	}
 	info, e := os.Lstat(dir)
 	if e != nil || !info.IsDir() || info.Mode()&0077 != 0 {
-		return nil, errors.New("devctl config directory must be a private directory (0700)")
+		return nil, errors.New("devctx config directory must be a private directory (0700)")
 	}
 	if e = scrubLegacySessionConfigs(dir); e != nil {
 		return nil, e
 	}
-	return &loginStore{dir, account, c, os.Getenv("DEVCTL_DEV_TOKEN_FILE") == "1"}, nil
+	return &loginStore{Dir: dir, Account: account, Config: c, DevFile: getenv("DEVCTX_DEV_TOKEN_FILE") == "1", DevHTTP: getenv("DEVCTX_DEV_HTTP") == "1"}, nil
 }
 func (s *loginStore) lock(ctx context.Context) (func(), error) {
 	l := flock.New(filepath.Join(s.Dir, "auth.lock"))
@@ -73,11 +152,11 @@ func (s *loginStore) lock(ctx context.Context) (func(), error) {
 	return func() { l.Unlock() }, nil
 }
 func (s *loginStore) read() (*oauth2.Token, error) {
-	raw, e := keyring.Get("devctl", s.Account)
+	raw, e := keyring.Get(loginKeyringService, s.Account)
 	if e != nil && s.DevFile {
 		info, err := os.Lstat(filepath.Join(s.Dir, "tokens.json"))
 		if err != nil {
-			return nil, errors.New("run devctl login")
+			return nil, errors.New("run devctx login")
 		}
 		if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
 			return nil, errors.New("development token file must be a regular private file (0600)")
@@ -90,16 +169,16 @@ func (s *loginStore) read() (*oauth2.Token, error) {
 		e = nil
 	}
 	if e != nil {
-		return nil, errors.New("run devctl login (OS credential store unavailable or no login stored)")
+		return nil, errors.New("run devctx login (OS credential store unavailable or no login stored)")
 	}
 	var t oauth2.Token
 	if e = json.Unmarshal([]byte(raw), &t); e != nil {
-		return nil, errors.New("stored login invalid; run devctl login")
+		return nil, errors.New("stored login invalid; run devctx login")
 	}
 	return &t, nil
 }
 func atomicPrivate(path string, raw []byte) error {
-	f, e := os.CreateTemp(filepath.Dir(path), ".devctl-*")
+	f, e := os.CreateTemp(filepath.Dir(path), ".devctx-*")
 	if e != nil {
 		return e
 	}
@@ -127,17 +206,17 @@ func (s *loginStore) save(t *oauth2.Token) error {
 	if e != nil {
 		return e
 	}
-	if e = keyring.Set("devctl", s.Account, string(raw)); e == nil {
+	if e = keyring.Set(loginKeyringService, s.Account, string(raw)); e == nil {
 		os.Remove(filepath.Join(s.Dir, "tokens.json"))
 		return nil
 	}
 	if !s.DevFile {
-		return errors.New("OS credential store unavailable; configure one, or explicitly enable DEVCTL_DEV_TOKEN_FILE=1 for development")
+		return errors.New("OS credential store unavailable; configure one, or explicitly enable DEVCTX_DEV_TOKEN_FILE=1 for development")
 	}
 	return atomicPrivate(filepath.Join(s.Dir, "tokens.json"), raw)
 }
 func (s *loginStore) clear() error {
-	e := keyring.Delete("devctl", s.Account)
+	e := keyring.Delete(loginKeyringService, s.Account)
 	fileErr := os.Remove(filepath.Join(s.Dir, "tokens.json"))
 	if fileErr != nil && !os.IsNotExist(fileErr) {
 		return fileErr
@@ -172,7 +251,7 @@ func (s *loginStore) token(ctx context.Context) (*oauth2.Token, error) {
 		return old, nil
 	}
 	if old.RefreshToken == "" {
-		return nil, errors.New("login expired; run devctl login")
+		return nil, errors.New("login expired; run devctx login")
 	}
 	_, cfg, e := s.provider(ctx)
 	if e != nil {
@@ -184,7 +263,7 @@ func (s *loginStore) token(ctx context.Context) (*oauth2.Token, error) {
 	refresh.Expiry = time.Unix(1, 0)
 	t, e := cfg.TokenSource(ctx, &refresh).Token()
 	if e != nil {
-		return nil, errors.New("login refresh failed; run devctl login")
+		return nil, errors.New("login refresh failed; run devctx login")
 	}
 	if t.RefreshToken == "" {
 		t.RefreshToken = old.RefreshToken
@@ -247,14 +326,14 @@ func (s *loginStore) login(ctx context.Context, out io.Writer) error {
 		case ch <- result{code: q.Get("code")}:
 		default:
 		}
-		fmt.Fprintln(w, "Login callback received. Return to devctl to see the result.")
+		fmt.Fprintln(w, "Login callback received. Return to devctx to see the result.")
 	})
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	go srv.Serve(listener)
 	defer srv.Close()
 	authURL := cfg.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier), oauth2.SetAuthURLParam("prompt", "login"))
 	fmt.Fprintf(out, "Open this URL to log in:\n%s\n", authURL)
-	if os.Getenv("DEVCTL_NO_BROWSER") != "1" {
+	if envconfig.Getenv("DEVCTX_NO_BROWSER") != "1" {
 		program, args := "xdg-open", []string{authURL}
 		if runtime.GOOS == "darwin" {
 			program = "open"

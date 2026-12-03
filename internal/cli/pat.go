@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/store"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/store"
 	"github.com/spf13/cobra"
 )
 
@@ -29,7 +29,7 @@ func personalIssuanceError(err error) error {
 
 func (c *Client) personalFileError(ctx context.Context, id, message string) error {
 	if err := c.request(ctx, "DELETE", "/v1/pats/"+url.PathEscape(id), nil, "", nil); err != nil {
-		return fmt.Errorf("%s; could not revoke issued PAT %s; revoke it through the web UI or devctl token revoke", message, id)
+		return fmt.Errorf("%s; could not revoke issued PAT %s; revoke it through the web UI or devctx token revoke", message, id)
 	}
 	return errors.New(message + "; issued PAT was revoked")
 }

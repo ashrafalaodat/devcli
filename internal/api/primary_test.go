@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/testutil"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/testutil"
 	"k8s.io/client-go/tools/clientcmd"
 	clientapi "k8s.io/client-go/tools/clientcmd/api"
 )
@@ -81,7 +81,7 @@ func TestPrimaryPolicyAndStableGateway(t *testing.T) {
 	p := createPersonal(t, g, "alice")
 	secret := personalSecret(t, p)
 	cfg, e := clientcmd.Load([]byte(p.Kubeconfig))
-	if e != nil || cfg.Clusters["devctl-gateway"].Server != g.app.PublicURL+"/k8s" {
+	if e != nil || cfg.Clusters["devctx-gateway"].Server != g.app.PublicURL+"/k8s" {
 		t.Fatal("PAT is not a stable developer gateway")
 	}
 	if got := expectAPI(t, g, "GET", "/k8s/version", secret, "", 200); got != "alpha" {

@@ -1,5 +1,33 @@
 # Gateway verification record
 
+## 2026-12-03: devctx product and CLI rename
+
+Implemented and tested:
+
+- Renamed the product to **devctx — Development context** across the UI, HTML metadata, CLI/help/examples, package metadata, Go module (`devctx.local/devctx`), command source directories, binaries, container entrypoint, downloads and current documentation. New client archive is `devctx-client-linux-amd64.tar.gz`. Historical verification evidence and pre-rename screenshots retain their original spelling rather than claiming different commands were executed.
+- Added canonical `DEVCTX_*` settings with `DEVCTL_*` fallback. Explicit canonical settings, including empty values, take precedence for normal commands. New local profiles use devctx; existing matching login profiles/account hashes and auth locks are reused in place. OS keyring service remains `devctl`. Empty canonical setup directories do not shadow a real legacy login. No token copying, database migration or identity reassignment was added.
+- Retained legacy executable aliases for existing exec kubeconfigs and non-destructive installer behavior for unrelated old paths. A complete legacy exec tuple, an actual v1 Kubernetes exec request, explicit API argument and old-named credential invocation preserve the file's pinned profile instead of inheriting another canonical shell profile. This is a scoped reader, not process-global environment mutation. New configs/workers capture canonical pinned values. Native kubectl integration verifies both old and new configs under conflicting logged-in administrator/environment settings and leaves the legacy file bytes unchanged.
+- Shell installation migrates a single old managed block and rejects ambiguous mixed blocks; Fish reuses the old managed filename when needed. Added meaningful environment/profile/keyring/shell/installer regressions and actual client archive validation. The keyring tests use the go-keyring API with its in-memory provider in an isolated subprocess; an actual desktop keyring was not deployment-tested.
+- Preserved database/schema function and trigger identities, Compose project/volume/database identifiers, OIDC realm/client/audience IDs and issuer, browser cookies, PAT format, encryption domains, webhook headers and callback HMAC namespace. A guarded local `--brand-only` operation updates only realm/client display names; no passwords/users/roles/protocol IDs were recreated or reset. No corporate identity system was contacted.
+- Deployed the new backend and UI on verified HTTPS127.0.0.1:9090. Saved environment names were migrated while the master-key digest remained identical. Before/after snapshots confirmed registrations/encrypted credential digests, sessions, developer records and PAT rows unchanged. Schema remains13 with four registrations and zero live calendar rows. Existing PostgreSQL and Keycloak container IDs remained unchanged; healthy services were reused. The task-owned separate PostgreSQL test container was stopped/removed after validation.
+
+Commands actually executed (Go/npm caches and temporary builds use the existing `/local/workspace` locations):
+
+| Command | Result |
+| --- | --- |
+| `make build test frontend-test client-package` | Passed; renamed Go binaries, production UI, TypeScript,17 frontend unit cases, shell regressions, Go race suite, full strict-CSP Chrome desktop/mobile contracts and renamed client archive |
+| `./scripts/demo-test.sh` with canonical test-database override to a disposable PostgreSQL18.1 instance | Passed; real PostgreSQL API32.791s, store41.030s, browser3.221s, health2.777s, CLI5.679s and config1.017s. Actual local Keycloak/CLI/native kubectl integration25.998s, including16.82s stable-primary workflow with old/new exec-config poisoning coverage |
+| `./scripts/browser-test.sh` with the disposable test database | Passed30.618s; real local browser code flow and all access, admin editor, labels, health, PAT fallback, scheduled handover and lifecycle integrations |
+| Focused `go test -race ./internal/config ./internal/cli ./internal/auth -count=1` | Passed; latest scoped environment/profile/shell compatibility runs config1.043s, CLI4.646s, auth1.101s |
+| `./scripts/demo-env-test.sh`, `./scripts/demo-passwords-test.sh`, `./scripts/install-client-test.sh` | Passed; legacy/canonical precedence, unchanged master/issuer/OIDC/DB values, renamed/legacy executable ownership, brand-only no-password operation, non-destructive installation and packaged alias contents |
+| Actual Vite config load in six isolated environment/file combinations | Passed; legacy-only, canonical precedence, explicit canonical-empty and env-file cases |
+| `go vet ./...`, shell/Node syntax, Compose config, OpenAPI/relative-link validation and `git diff --check` | Passed;426 internal OpenAPI references and29 links in the changed entry guides |
+| `./scripts/update-demo-passwords.sh --brand-only`, guarded graceful backend restart, verified-CA readiness and served/built bundle comparison | Passed; visible local IdP branding updated, authentication IDs and stored application data preserved |
+
+An early read-only identity check referenced a nonexistent trigger name; it was corrected to compare the complete schema byte-for-byte with the previous commit. No schema change had occurred. No dependency versions were upgraded. The repository location/URL remains the existing devcli checkout; this change renames the product and source artifacts. [ADR016](adr-016.md) records why persisted technical names remain stable.
+
+Implemented but not deployment-tested: native Windows/macOS installation/keyrings, production container rebuild/runtime and corporate IdP migration. Real Kubernetes resources were not modified; end-to-end gateway tests use disposable TLS protocol fixtures. Organisation identifier changes and unrelated infrastructure renaming remain separate operations.
+
 ## 2026-12-03: advance whole-cluster reservations
 
 Implemented and tested:

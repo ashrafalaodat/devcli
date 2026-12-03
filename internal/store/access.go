@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/model"
 	"github.com/jackc/pgx/v5"
 )
 

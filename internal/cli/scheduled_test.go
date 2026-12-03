@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/model"
 )
 
 func runScheduleCommand(t *testing.T, handler http.HandlerFunc, args ...string) (string, error) {

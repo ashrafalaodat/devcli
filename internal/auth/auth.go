@@ -2,7 +2,7 @@ package auth
 
 import (
 	"context"
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/model"
 	"errors"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"strings"
@@ -74,7 +74,7 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (model.Identity, erro
 		admin = admin || g == v.Config.AdminGroup
 	}
 	if !dev && !admin {
-		return model.Identity{}, errors.New("user is not approved for devctl")
+		return model.Identity{}, errors.New("user is not approved for devctx")
 	}
 	name, _ := m["preferred_username"].(string)
 	display, _ := m["name"].(string)

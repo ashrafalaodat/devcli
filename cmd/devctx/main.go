@@ -1,7 +1,7 @@
 package main
 
 import (
-	"devctl.local/devctl/internal/cli"
+	"devctx.local/devctx/internal/cli"
 	"errors"
 	"fmt"
 	"os"
@@ -9,7 +9,7 @@ import (
 
 func main() {
 	if e := cli.NewCommand().Execute(); e != nil {
-		fmt.Fprintln(os.Stderr, "devctl:", e)
+		fmt.Fprintln(os.Stderr, "devctx:", e)
 		var exit *cli.ExitError
 		if errors.As(e, &exit) {
 			os.Exit(exit.Code)

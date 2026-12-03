@@ -18,11 +18,11 @@ import (
 	"strings"
 	"time"
 
-	"devctl.local/devctl/internal/auth"
-	"devctl.local/devctl/internal/kube"
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/store"
-	"devctl.local/devctl/internal/webui"
+	"devctx.local/devctx/internal/auth"
+	"devctx.local/devctx/internal/kube"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/store"
+	"devctx.local/devctx/internal/webui"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 )

@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 source scripts/lib-demo.sh
 if [[ -f .demo/backend.pid ]]; then
   backend_pid="$(cat .demo/backend.pid)"
-  if devctl_demo_owns_backend "$backend_pid"; then
+  if devctx_demo_owns_backend "$backend_pid"; then
     kill "$backend_pid"
   fi
   rm -f .demo/backend.pid

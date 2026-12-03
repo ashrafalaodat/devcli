@@ -6,8 +6,8 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
-	"devctl.local/devctl/internal/auth"
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/auth"
+	"devctx.local/devctx/internal/model"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -27,11 +27,11 @@ import (
 
 func testAccessClient(t *testing.T, handler http.HandlerFunc) (*Client, *bytes.Buffer) {
 	t.Helper()
-	t.Setenv("DEVCTL_CONFIG_DIR", filepath.Join(t.TempDir(), "profile's directory"))
-	t.Setenv("DEVCTL_DEV_TOKEN_FILE", "1")
-	t.Setenv("DEVCTL_DEV_HTTP", "1")
-	t.Setenv("DEVCTL_NO_BROWSER", "1")
-	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent-devctl-automatic-test")
+	t.Setenv("DEVCTX_CONFIG_DIR", filepath.Join(t.TempDir(), "profile's directory"))
+	t.Setenv("DEVCTX_DEV_TOKEN_FILE", "1")
+	t.Setenv("DEVCTX_DEV_HTTP", "1")
+	t.Setenv("DEVCTX_NO_BROWSER", "1")
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent-devctx-automatic-test")
 	t.Setenv("KUBERNETES_EXEC_INFO", "")
 	server := httptest.NewTLSServer(handler)
 	t.Cleanup(server.Close)
@@ -55,9 +55,9 @@ func saveAccessTestToken(t *testing.T, c *Client) {
 }
 
 func TestProactiveRefreshRotatesOnceAcrossConcurrentCommands(t *testing.T) {
-	t.Setenv("DEVCTL_CONFIG_DIR", t.TempDir())
-	t.Setenv("DEVCTL_DEV_TOKEN_FILE", "1")
-	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent-devctl-refresh-test")
+	t.Setenv("DEVCTX_CONFIG_DIR", t.TempDir())
+	t.Setenv("DEVCTX_DEV_TOKEN_FILE", "1")
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent-devctx-refresh-test")
 	var issuer string
 	var exchanges atomic.Int32
 	mux := http.NewServeMux()

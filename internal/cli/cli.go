@@ -3,8 +3,9 @@ package cli
 import (
 	"bytes"
 	"context"
-	"devctl.local/devctl/internal/auth"
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/auth"
+	envconfig "devctx.local/devctx/internal/config"
+	"devctx.local/devctx/internal/model"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -75,7 +76,7 @@ func (c *Client) withToken(ctx context.Context, token, method, path string, body
 	}
 	resp, e := c.HTTP.Do(req)
 	if e != nil {
-		return errors.New("backend unavailable; check DEVCTL_API and network")
+		return errors.New("backend unavailable; check DEVCTX_API and network")
 	}
 	defer resp.Body.Close()
 	data, e := io.ReadAll(io.LimitReader(resp.Body, 3<<20))
@@ -123,7 +124,7 @@ func labelMap(raw []string) (map[string]string, error) {
 	return out, nil
 }
 func env(k, def string) string {
-	if v := os.Getenv(k); v != "" {
+	if v := envconfig.Getenv(k); v != "" {
 		return v
 	}
 	return def
@@ -135,10 +136,11 @@ func NewCommand() *cobra.Command {
 
 func newCommand(c *Client) *cobra.Command {
 	var apiURL string
-	root := &cobra.Command{Use: "devctl", Short: "Book a cluster and access it through the devctl gateway", SilenceUsage: true, SilenceErrors: true}
-	root.PersistentFlags().StringVar(&apiURL, "api", env("DEVCTL_API", "https://127.0.0.1:9090"), "Backend URL")
+	root := &cobra.Command{Use: "devctx", Short: "Book a cluster and access it through the devctx gateway", SilenceUsage: true, SilenceErrors: true}
+	root.PersistentFlags().StringVar(&apiURL, "api", env("DEVCTX_API", "https://127.0.0.1:9090"), "Backend URL")
 	root.PersistentFlags().BoolVar(&c.JSON, "json", false, "Print machine-readable JSON (kubeconfig always prints only its path)")
 	root.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
+		getenv := commandEnvironment(os.Args[0], cmd.Name(), root.PersistentFlags().Changed("api"))
 		u, e := url.Parse(apiURL)
 		if e != nil || u.Host == "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
 			return errors.New("invalid API URL")
@@ -147,19 +149,23 @@ func newCommand(c *Client) *cobra.Command {
 			return errors.New("API requires HTTPS except on loopback")
 		}
 		c.URL = strings.TrimRight(apiURL, "/")
-		cfg := auth.DefaultConfig(env("DEVCTL_ISSUER", "http://127.0.0.1:8081/realms/devctl"))
-		if raw := os.Getenv("DEVCTL_OIDC_CONFIG"); raw != "" {
+		issuer := getenv("DEVCTX_ISSUER")
+		if issuer == "" {
+			issuer = "http://127.0.0.1:8081/realms/devctl"
+		}
+		cfg := auth.DefaultConfig(issuer)
+		if raw := getenv("DEVCTX_OIDC_CONFIG"); raw != "" {
 			if e = json.Unmarshal([]byte(raw), &cfg); e != nil {
 				return e
 			}
 		}
-		if !strings.HasPrefix(cfg.Issuer, "https://") && os.Getenv("DEVCTL_DEV_HTTP") != "1" {
-			return errors.New("OIDC requires HTTPS; explicitly enable DEVCTL_DEV_HTTP=1 for local demo")
+		if !strings.HasPrefix(cfg.Issuer, "https://") && getenv("DEVCTX_DEV_HTTP") != "1" {
+			return errors.New("OIDC requires HTTPS; explicitly enable DEVCTX_DEV_HTTP=1 for local demo")
 		}
-		if e = c.configureAPITrust(os.Getenv("DEVCTL_API_CA_FILE")); e != nil {
+		if e = c.configureAPITrust(getenv("DEVCTX_API_CA_FILE")); e != nil {
 			return e
 		}
-		c.Login, e = newLoginStore(c.URL, cfg)
+		c.Login, e = newLoginStoreWithEnvironment(c.URL, cfg, getenv)
 		return e
 	}
 	root.AddCommand(&cobra.Command{Use: "login", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
@@ -332,7 +338,7 @@ func newCommand(c *Client) *cobra.Command {
 	}})
 	root.AddCommand(&cobra.Command{Use: "exec -- COMMAND [ARGS...]", DisableFlagParsing: true, RunE: func(cmd *cobra.Command, args []string) error {
 		if len(args) < 2 || args[0] != "--" {
-			return &ExitError{2, errors.New("usage: devctl exec -- COMMAND [ARGS...]")}
+			return &ExitError{2, errors.New("usage: devctx exec -- COMMAND [ARGS...]")}
 		}
 		path, e := c.download(cmd.Context())
 		if e != nil {

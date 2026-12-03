@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/store"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/store"
 	"github.com/spf13/cobra"
 )
 
 func executePATUpdate(c *Client, args ...string) error {
-	root := &cobra.Command{Use: "devctl", SilenceErrors: true, SilenceUsage: true}
+	root := &cobra.Command{Use: "devctx", SilenceErrors: true, SilenceUsage: true}
 	c.addPATCommands(root)
 	root.SetArgs(append([]string{"token", "update"}, args...))
 	return root.Execute()

@@ -47,7 +47,7 @@ type Vault struct{ aead cipher.AEAD }
 
 func NewVault(key []byte) (*Vault, error) {
 	if len(key) != 32 {
-		return nil, errors.New("DEVCTL_MASTER_KEY must be base64-encoded 32 random bytes")
+		return nil, errors.New("DEVCTX_MASTER_KEY must be base64-encoded 32 random bytes")
 	}
 	b, e := aes.NewCipher(key)
 	if e != nil {

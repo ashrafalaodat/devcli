@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"devctl.local/devctl/internal/store"
-	"devctl.local/devctl/internal/webhook"
+	"devctx.local/devctx/internal/store"
+	"devctx.local/devctx/internal/webhook"
 	"github.com/google/uuid"
 )
 

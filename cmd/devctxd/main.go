@@ -2,14 +2,15 @@ package main
 
 import (
 	"context"
-	"devctl.local/devctl/internal/api"
-	"devctl.local/devctl/internal/auth"
-	"devctl.local/devctl/internal/browser"
-	"devctl.local/devctl/internal/health"
-	"devctl.local/devctl/internal/kube"
-	"devctl.local/devctl/internal/store"
-	"devctl.local/devctl/internal/webhook"
-	"devctl.local/devctl/internal/webui"
+	"devctx.local/devctx/internal/api"
+	"devctx.local/devctx/internal/auth"
+	"devctx.local/devctx/internal/browser"
+	envconfig "devctx.local/devctx/internal/config"
+	"devctx.local/devctx/internal/health"
+	"devctx.local/devctx/internal/kube"
+	"devctx.local/devctx/internal/store"
+	"devctx.local/devctx/internal/webhook"
+	"devctx.local/devctx/internal/webui"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -24,7 +25,7 @@ import (
 )
 
 func env(k, d string) string {
-	if v := os.Getenv(k); v != "" {
+	if v := envconfig.Getenv(k); v != "" {
 		return v
 	}
 	return d
@@ -38,20 +39,20 @@ func main() {
 func run() error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	addr := env("DEVCTL_LISTEN", "127.0.0.1:9090")
-	frontendDevURL := os.Getenv("DEVCTL_FRONTEND_DEV_URL")
+	addr := env("DEVCTX_LISTEN", "127.0.0.1:9090")
+	frontendDevURL := envconfig.Getenv("DEVCTX_FRONTEND_DEV_URL")
 	if e := validateFrontendDevelopmentListener(addr, frontendDevURL); e != nil {
 		return e
 	}
-	issuer := env("DEVCTL_ISSUER", "http://127.0.0.1:8081/realms/devctl")
+	issuer := env("DEVCTX_ISSUER", "http://127.0.0.1:8081/realms/devctl")
 	cfg := auth.DefaultConfig(issuer)
-	if raw := os.Getenv("DEVCTL_OIDC_CONFIG"); raw != "" {
+	if raw := envconfig.Getenv("DEVCTX_OIDC_CONFIG"); raw != "" {
 		if e := json.Unmarshal([]byte(raw), &cfg); e != nil {
 			return e
 		}
 	}
-	if !strings.HasPrefix(cfg.Issuer, "https://") && os.Getenv("DEVCTL_DEV_HTTP") != "1" {
-		return errors.New("OIDC requires HTTPS; DEVCTL_DEV_HTTP=1 allows local development only")
+	if !strings.HasPrefix(cfg.Issuer, "https://") && envconfig.Getenv("DEVCTX_DEV_HTTP") != "1" {
+		return errors.New("OIDC requires HTTPS; DEVCTX_DEV_HTTP=1 allows local development only")
 	}
 	startup, startupCancel := context.WithTimeout(ctx, 30*time.Second)
 	defer startupCancel()
@@ -59,7 +60,7 @@ func run() error {
 	if e != nil {
 		return e
 	}
-	key, e := base64.StdEncoding.DecodeString(os.Getenv("DEVCTL_MASTER_KEY"))
+	key, e := base64.StdEncoding.DecodeString(envconfig.Getenv("DEVCTX_MASTER_KEY"))
 	if e != nil {
 		return errors.New("invalid base64 master key")
 	}
@@ -67,10 +68,10 @@ func run() error {
 	if e != nil {
 		return e
 	}
-	if os.Getenv("DATABASE_URL") == "" {
+	if envconfig.Getenv("DATABASE_URL") == "" {
 		return errors.New("DATABASE_URL is required")
 	}
-	db, e := store.Open(startup, os.Getenv("DATABASE_URL"))
+	db, e := store.Open(startup, envconfig.Getenv("DATABASE_URL"))
 	if e != nil {
 		return e
 	}
@@ -80,13 +81,13 @@ func run() error {
 		return e
 	}
 	ip := net.ParseIP(host)
-	if (ip == nil || !ip.IsLoopback()) && os.Getenv("DEVCTL_TLS_CERT") == "" {
-		return errors.New("non-loopback listener requires DEVCTL_TLS_CERT and DEVCTL_TLS_KEY")
+	if (ip == nil || !ip.IsLoopback()) && envconfig.Getenv("DEVCTX_TLS_CERT") == "" {
+		return errors.New("non-loopback listener requires DEVCTX_TLS_CERT and DEVCTX_TLS_KEY")
 	}
-	publicURL := os.Getenv("DEVCTL_PUBLIC_URL")
+	publicURL := envconfig.Getenv("DEVCTX_PUBLIC_URL")
 	if publicURL == "" && ip != nil && ip.IsLoopback() {
 		scheme := "http"
-		if os.Getenv("DEVCTL_TLS_CERT") != "" {
+		if envconfig.Getenv("DEVCTX_TLS_CERT") != "" {
 			scheme = "https"
 		}
 		publicURL = scheme + "://" + addr
@@ -99,7 +100,7 @@ func run() error {
 		return e
 	}
 	var gatewayCA []byte
-	if file := os.Getenv("DEVCTL_GATEWAY_CA_FILE"); file != "" {
+	if file := envconfig.Getenv("DEVCTX_GATEWAY_CA_FILE"); file != "" {
 		rawCA, readErr := os.ReadFile(file)
 		if readErr != nil {
 			return errors.New("cannot read gateway CA file")
@@ -109,16 +110,16 @@ func run() error {
 			return e
 		}
 	}
-	recheck, e := time.ParseDuration(env("DEVCTL_GATEWAY_RECHECK_INTERVAL", "1s"))
+	recheck, e := time.ParseDuration(env("DEVCTX_GATEWAY_RECHECK_INTERVAL", "1s"))
 	if e != nil || recheck < 100*time.Millisecond || recheck > 30*time.Second {
 		return errors.New("gateway recheck interval must be 100ms through 30s")
 	}
-	webTTL, e := time.ParseDuration(env("DEVCTL_WEB_SESSION_TTL", "8h"))
+	webTTL, e := time.ParseDuration(env("DEVCTX_WEB_SESSION_TTL", "8h"))
 	if e != nil {
-		return errors.New("invalid DEVCTL_WEB_SESSION_TTL")
+		return errors.New("invalid DEVCTX_WEB_SESSION_TTL")
 	}
 	core := (&api.Server{Store: db, Auth: verifier, Vault: vault, PublicURL: publicURL, GatewayCAData: gatewayCA, GatewayRecheckInterval: recheck, WebhookPolicy: webhookPolicy}).Handler()
-	handler, e := browser.New(browser.Config{PublicURL: publicURL, ClientID: env("DEVCTL_WEB_CLIENT_ID", "devctl-web"), ClientSecret: os.Getenv("DEVCTL_WEB_CLIENT_SECRET"), SessionTTL: webTTL, FrontendDevURL: frontendDevURL}, verifier, db, vault, core)
+	handler, e := browser.New(browser.Config{PublicURL: publicURL, ClientID: env("DEVCTX_WEB_CLIENT_ID", "devctl-web"), ClientSecret: envconfig.Getenv("DEVCTX_WEB_CLIENT_SECRET"), SessionTTL: webTTL, FrontendDevURL: frontendDevURL}, verifier, db, vault, core)
 	if e != nil {
 		return e
 	}
@@ -172,9 +173,9 @@ func run() error {
 		defer done()
 		srv.Shutdown(shutdown)
 	}()
-	slog.Info("devctld listening", "address", addr, "mode", "authenticated Kubernetes gateway; upstream credentials remain on server")
-	if cert := os.Getenv("DEVCTL_TLS_CERT"); cert != "" {
-		e = srv.ListenAndServeTLS(cert, os.Getenv("DEVCTL_TLS_KEY"))
+	slog.Info("devctxd listening", "address", addr, "mode", "authenticated Kubernetes gateway; upstream credentials remain on server")
+	if cert := envconfig.Getenv("DEVCTX_TLS_CERT"); cert != "" {
+		e = srv.ListenAndServeTLS(cert, envconfig.Getenv("DEVCTX_TLS_KEY"))
 	} else {
 		e = srv.ListenAndServe()
 	}
@@ -186,20 +187,20 @@ func run() error {
 
 func configuredWebhookPolicy(address string) (webhook.Policy, error) {
 	policy := webhook.Policy{AllowedOrigins: []string{}}
-	for _, origin := range strings.Split(os.Getenv("DEVCTL_WEBHOOK_ALLOWED_ORIGINS"), ",") {
+	for _, origin := range strings.Split(envconfig.Getenv("DEVCTX_WEBHOOK_ALLOWED_ORIGINS"), ",") {
 		if value := strings.TrimSpace(origin); value != "" {
 			policy.AllowedOrigins = append(policy.AllowedOrigins, value)
 		}
 	}
-	if os.Getenv("DEVCTL_DEV_WEBHOOK_LOOPBACK") == "1" {
+	if envconfig.Getenv("DEVCTX_DEV_WEBHOOK_LOOPBACK") == "1" {
 		host, _, err := net.SplitHostPort(address)
 		ip := net.ParseIP(host)
-		if err != nil || os.Getenv("DEVCTL_DEV_HTTP") != "1" || host != "localhost" && (ip == nil || !ip.IsLoopback()) {
-			return policy, errors.New("development webhook loopback requires a loopback backend listener and DEVCTL_DEV_HTTP=1")
+		if err != nil || envconfig.Getenv("DEVCTX_DEV_HTTP") != "1" || host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+			return policy, errors.New("development webhook loopback requires a loopback backend listener and DEVCTX_DEV_HTTP=1")
 		}
 		policy.AllowLoopback = true
 	}
-	if path := os.Getenv("DEVCTL_WEBHOOK_CA_FILE"); path != "" {
+	if path := envconfig.Getenv("DEVCTX_WEBHOOK_CA_FILE"); path != "" {
 		raw, err := os.ReadFile(path)
 		if err != nil {
 			return policy, errors.New("cannot read webhook CA file")
@@ -223,7 +224,7 @@ func validateFrontendDevelopmentListener(addr, frontendDevURL string) error {
 	}
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil || !webui.IsLoopbackHost(host) {
-		return errors.New("DEVCTL_FRONTEND_DEV_URL requires a loopback DEVCTL_LISTEN address")
+		return errors.New("DEVCTX_FRONTEND_DEV_URL requires a loopback DEVCTX_LISTEN address")
 	}
 	if _, err := webui.NewHandler(frontendDevURL); err != nil {
 		return err

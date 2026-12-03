@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "devctl reservation and Kubernetes gateway API",
+    "title": "devctx reservation and Kubernetes gateway API",
     "version": "0.7.0",
     "description": "Whole-cluster reservations through one stable /k8s gateway, with a full CLI and browser UI. Administrator booking limits, durable primary selection and activity-based inactivity expiry apply across devices. Browser or CLI-issued opaque PATs have editable server-side automatic-booking preferences, disabled by default. An existing primary always wins. Only an explicitly enabled valid PAT can allocate on a gateway request when no primary exists, choosing a matching entirely unused live nonmaintenance cluster transactionally. Login, setup, creation/editing preferences and token refresh never allocate. Original Kubernetes credentials stay encrypted server-side. The standalone kubectl subcommand client was removed."
   },
@@ -1249,7 +1249,7 @@
                       "type": "string",
                       "maxLength": 63
                     },
-                    "description": "Full replacement devctl registry labels, not Kubernetes object labels. Keys follow Kubernetes qualified-label syntax (optional DNS prefix); values may be empty strings. An empty object clears all labels."
+                    "description": "Full replacement devctx registry labels, not Kubernetes object labels. Keys follow Kubernetes qualified-label syntax (optional DNS prefix); values may be empty strings. An empty object clears all labels."
                   },
                   "expected_labels": {
                     "type": "object",
@@ -3102,7 +3102,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "no cluster is booked; book a cluster in the web UI or with devctl start\n"
+                "example": "no cluster is booked; book a cluster in the web UI or with devctx start\n"
               },
               "application/json": {
                 "schema": {
@@ -3239,7 +3239,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "no cluster is booked; book a cluster in the web UI or with devctl start\n"
+                "example": "no cluster is booked; book a cluster in the web UI or with devctx start\n"
               },
               "application/json": {
                 "schema": {
@@ -3413,7 +3413,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "no cluster is booked; book a cluster in the web UI or with devctl start\n"
+                "example": "no cluster is booked; book a cluster in the web UI or with devctx start\n"
               },
               "application/json": {
                 "schema": {
@@ -3587,7 +3587,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "no cluster is booked; book a cluster in the web UI or with devctl start\n"
+                "example": "no cluster is booked; book a cluster in the web UI or with devctx start\n"
               },
               "application/json": {
                 "schema": {
@@ -3761,7 +3761,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "no cluster is booked; book a cluster in the web UI or with devctl start\n"
+                "example": "no cluster is booked; book a cluster in the web UI or with devctx start\n"
               },
               "application/json": {
                 "schema": {
@@ -3935,7 +3935,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "no cluster is booked; book a cluster in the web UI or with devctl start\n"
+                "example": "no cluster is booked; book a cluster in the web UI or with devctx start\n"
               },
               "application/json": {
                 "schema": {
@@ -4072,7 +4072,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "no cluster is booked; book a cluster in the web UI or with devctl start\n"
+                "example": "no cluster is booked; book a cluster in the web UI or with devctx start\n"
               },
               "application/json": {
                 "schema": {
@@ -4221,7 +4221,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "no cluster is booked; book a cluster in the web UI or with devctl start\n"
+                "example": "no cluster is booked; book a cluster in the web UI or with devctx start\n"
               },
               "application/json": {
                 "schema": {
@@ -4368,7 +4368,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "no cluster is booked; book a cluster in the web UI or with devctl start\n"
+                "example": "no cluster is booked; book a cluster in the web UI or with devctx start\n"
               },
               "application/json": {
                 "schema": {
@@ -4552,7 +4552,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "no cluster is booked; book a cluster in the web UI or with devctl start\n"
+                "example": "no cluster is booked; book a cluster in the web UI or with devctx start\n"
               },
               "application/json": {
                 "schema": {
@@ -4736,7 +4736,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "no cluster is booked; book a cluster in the web UI or with devctl start\n"
+                "example": "no cluster is booked; book a cluster in the web UI or with devctx start\n"
               },
               "application/json": {
                 "schema": {
@@ -4920,7 +4920,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "no cluster is booked; book a cluster in the web UI or with devctl start\n"
+                "example": "no cluster is booked; book a cluster in the web UI or with devctx start\n"
               },
               "application/json": {
                 "schema": {
@@ -5104,7 +5104,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "no cluster is booked; book a cluster in the web UI or with devctl start\n"
+                "example": "no cluster is booked; book a cluster in the web UI or with devctx start\n"
               },
               "application/json": {
                 "schema": {
@@ -5251,7 +5251,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "example": "no cluster is booked; book a cluster in the web UI or with devctl start\n"
+                "example": "no cluster is booked; book a cluster in the web UI or with devctx start\n"
               },
               "application/json": {
                 "schema": {

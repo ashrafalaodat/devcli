@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/model"
 )
 
 func calendarRequest(t *testing.T, g *gatewayTest, method, path, token, body, key string, want int) string {

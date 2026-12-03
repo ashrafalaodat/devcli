@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/scheduler"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/scheduler"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )

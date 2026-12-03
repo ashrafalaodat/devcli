@@ -5,7 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
-	"devctl.local/devctl/internal/auth"
+	"devctx.local/devctx/internal/auth"
 	"encoding/base64"
 	"encoding/json"
 	jose "github.com/go-jose/go-jose/v4"
@@ -30,9 +30,9 @@ func (w urlWriter) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 func TestLoginNonceAndPKCE(t *testing.T) {
-	t.Setenv("DEVCTL_NO_BROWSER", "1")
-	t.Setenv("DEVCTL_DEV_TOKEN_FILE", "1")
-	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent-devctl-nonce-test")
+	t.Setenv("DEVCTX_NO_BROWSER", "1")
+	t.Setenv("DEVCTX_DEV_TOKEN_FILE", "1")
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent-devctx-nonce-test")
 	key, e := rsa.GenerateKey(rand.Reader, 2048)
 	if e != nil {
 		t.Fatal(e)
@@ -86,7 +86,7 @@ func TestLoginNonceAndPKCE(t *testing.T) {
 			listener.Close()
 			cfg := auth.DefaultConfig(issuer)
 			cfg.Redirect = callback
-			t.Setenv("DEVCTL_CONFIG_DIR", t.TempDir())
+			t.Setenv("DEVCTX_CONFIG_DIR", t.TempDir())
 			store, e := newLoginStore("http://127.0.0.1:8080", cfg)
 			if e != nil {
 				t.Fatal(e)

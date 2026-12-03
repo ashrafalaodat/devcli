@@ -1,4 +1,4 @@
-module devctl.local/devctl
+module devctx.local/devctx
 
 go 1.25.0
 

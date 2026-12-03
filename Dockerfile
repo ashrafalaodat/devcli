@@ -13,8 +13,9 @@ RUN --mount=type=secret,id=proxy_ca \
     if [ -f /run/secrets/proxy_ca ]; then SSL_CERT_FILE=/run/secrets/proxy_ca go mod download; else go mod download; fi
 COPY . .
 COPY --from=frontend /app/internal/webui/assets/ ./internal/webui/assets/
-RUN CGO_ENABLED=0 go build -buildvcs=false -trimpath -o /out/devctld ./cmd/devctld && \
-    CGO_ENABLED=0 go build -buildvcs=false -trimpath -o /out/devctl ./cmd/devctl
+RUN CGO_ENABLED=0 go build -buildvcs=false -trimpath -o /out/devctxd ./cmd/devctxd && \
+    CGO_ENABLED=0 go build -buildvcs=false -trimpath -o /out/devctx ./cmd/devctx && \
+    ln -s devctx /out/devctl && ln -s devctxd /out/devctld
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 COPY --from=build /out/ /usr/local/bin/
-ENTRYPOINT ["/usr/local/bin/devctld"]
+ENTRYPOINT ["/usr/local/bin/devctxd"]

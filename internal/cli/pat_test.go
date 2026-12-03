@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"devctl.local/devctl/internal/auth"
-	"devctl.local/devctl/internal/store"
+	"devctx.local/devctx/internal/auth"
+	"devctx.local/devctx/internal/store"
 	"github.com/spf13/cobra"
 	"golang.org/x/oauth2"
 )
@@ -25,9 +25,9 @@ const personalTestConfig = "apiVersion: v1\nkind: Config\nusers:\n- name: gatewa
 
 func personalTestClient(t *testing.T, handler http.HandlerFunc) (*Client, *bytes.Buffer, *bytes.Buffer) {
 	t.Helper()
-	t.Setenv("DEVCTL_CONFIG_DIR", t.TempDir())
-	t.Setenv("DEVCTL_DEV_TOKEN_FILE", "1")
-	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent-devctl-pat-test")
+	t.Setenv("DEVCTX_CONFIG_DIR", t.TempDir())
+	t.Setenv("DEVCTX_DEV_TOKEN_FILE", "1")
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent-devctx-pat-test")
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
 	login, err := newLoginStore(srv.URL, auth.DefaultConfig("http://127.0.0.1:1/issuer"))
@@ -43,7 +43,7 @@ func personalTestClient(t *testing.T, handler http.HandlerFunc) (*Client, *bytes
 
 func executePersonal(t *testing.T, c *Client, args ...string) error {
 	t.Helper()
-	root := &cobra.Command{Use: "devctl", SilenceErrors: true, SilenceUsage: true}
+	root := &cobra.Command{Use: "devctx", SilenceErrors: true, SilenceUsage: true}
 	c.addPATCommands(root)
 	root.SetArgs(append([]string{"token", "create"}, args...))
 	return root.Execute()

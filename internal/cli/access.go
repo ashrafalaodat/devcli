@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"crypto/sha256"
+	envconfig "devctx.local/devctx/internal/config"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -16,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"devctl.local/devctl/internal/kube"
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/kube"
+	"devctx.local/devctx/internal/model"
 	"github.com/gofrs/flock"
 	"github.com/spf13/cobra"
 	"golang.org/x/oauth2"
@@ -67,19 +68,26 @@ func (c *Client) setupGateway(ctx context.Context) (string, error) {
 func base64CA(raw []byte) string { return base64.StdEncoding.EncodeToString(raw) }
 
 func credentialInteractive() bool {
-	raw := os.Getenv("KUBERNETES_EXEC_INFO")
+	valid, interactive := kubernetesExecInfo()
+	return valid && interactive
+}
+
+func kubernetesExecInfo() (bool, bool) {
+	raw := envconfig.Getenv("KUBERNETES_EXEC_INFO")
 	if len(raw) > 128<<10 {
-		return false
+		return false, false
 	}
 	var info struct {
 		APIVersion string `json:"apiVersion"`
 		Kind       string `json:"kind"`
-		Spec       struct {
-			Interactive bool `json:"interactive"`
+		Spec       *struct {
+			Interactive *bool `json:"interactive"`
 		} `json:"spec"`
 	}
-	return json.Unmarshal([]byte(raw), &info) == nil && info.APIVersion == "client.authentication.k8s.io/v1" &&
-		info.Kind == "ExecCredential" && info.Spec.Interactive
+	if json.Unmarshal([]byte(raw), &info) != nil || info.APIVersion != "client.authentication.k8s.io/v1" || info.Kind != "ExecCredential" || info.Spec == nil || info.Spec.Interactive == nil {
+		return false, false
+	}
+	return true, *info.Spec.Interactive
 }
 
 func (c *Client) loginToken(ctx context.Context, interactive bool, rejected string) (*oauth2.Token, error) {
@@ -87,11 +95,11 @@ func (c *Client) loginToken(ctx context.Context, interactive bool, rejected stri
 	if err == nil && token.AccessToken != rejected {
 		return token, nil
 	}
-	if err != nil && !strings.Contains(err.Error(), "run devctl login") {
+	if err != nil && !strings.Contains(err.Error(), "run devctx login") {
 		return nil, err
 	}
 	if !interactive {
-		return nil, &ExitError{3, errors.New("login is required; run kubectl from an interactive terminal or run devctl login explicitly")}
+		return nil, &ExitError{3, errors.New("login is required; run kubectl from an interactive terminal or run devctx login explicitly")}
 	}
 	lock := flock.New(filepath.Join(c.Login.Dir, "auto-login.lock"))
 	ok, err := lock.TryLockContext(ctx, 50*time.Millisecond)
@@ -107,7 +115,7 @@ func (c *Client) loginToken(ctx context.Context, interactive bool, rejected stri
 	if err == nil && token.AccessToken != rejected {
 		return token, nil
 	}
-	if err != nil && !strings.Contains(err.Error(), "run devctl login") {
+	if err != nil && !strings.Contains(err.Error(), "run devctx login") {
 		return nil, err
 	}
 	if err = c.Login.login(ctx, c.Err); err != nil {
@@ -165,7 +173,7 @@ func (c *Client) credential(ctx context.Context) error {
 		return err
 	}
 	if token.AccessToken == "" || token.Expiry.IsZero() || !token.Expiry.After(time.Now()) {
-		return &ExitError{3, errors.New("login has no valid token expiry; run devctl login")}
+		return &ExitError{3, errors.New("login has no valid token expiry; run devctx login")}
 	}
 	if profile.PrimarySession != nil && profile.PrimarySession.State == "ACTIVE" {
 		if err = c.startPrimaryHeartbeat(profile.OwnerID, profile.PrimarySession.ID, profile.SelectionVersion); err != nil {
@@ -205,7 +213,7 @@ func (c *Client) startPrimaryHeartbeat(owner, session string, version int64) err
 	for _, v := range vars {
 		command.Env = append(command.Env, v.Name+"="+v.Value)
 	}
-	command.Env = append(command.Env, "DEVCTL_NO_BROWSER=1")
+	command.Env = append(command.Env, "DEVCTX_NO_BROWSER=1")
 	null, err := os.OpenFile(os.DevNull, os.O_RDWR, 0)
 	if err != nil {
 		return err

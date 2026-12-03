@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/model"
 	"github.com/spf13/cobra"
 )
 
@@ -71,7 +71,7 @@ func (c *Client) addHealthCommands(admin *cobra.Command) {
 			return err
 		}
 		if !wait {
-			fmt.Fprintln(c.Err, "Health check accepted. Acceptance is not a passing result; inspect it with devctl admin cluster status.")
+			fmt.Fprintln(c.Err, "Health check accepted. Acceptance is not a passing result; inspect it with devctx admin cluster status.")
 			return c.print(result)
 		}
 		ctx, cancel := context.WithTimeout(cmd.Context(), timeout)

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"devctl.local/devctl/internal/kube"
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/store"
+	"devctx.local/devctx/internal/kube"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/store"
 	"k8s.io/client-go/tools/clientcmd"
 	clientapi "k8s.io/client-go/tools/clientcmd/api"
 )
@@ -83,10 +83,10 @@ func (s *Server) createPAT(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cfg := clientapi.NewConfig()
-	cfg.CurrentContext = "devctl"
-	cfg.Clusters["devctl-gateway"] = &clientapi.Cluster{Server: strings.TrimSuffix(s.PublicURL, "/") + "/k8s", CertificateAuthorityData: ca}
-	cfg.AuthInfos["devctl-personal-access"] = &clientapi.AuthInfo{Token: secret}
-	cfg.Contexts["devctl"] = &clientapi.Context{Cluster: "devctl-gateway", AuthInfo: "devctl-personal-access"}
+	cfg.CurrentContext = "devctx"
+	cfg.Clusters["devctx-gateway"] = &clientapi.Cluster{Server: strings.TrimSuffix(s.PublicURL, "/") + "/k8s", CertificateAuthorityData: ca}
+	cfg.AuthInfos["devctx-personal-access"] = &clientapi.AuthInfo{Token: secret}
+	cfg.Contexts["devctx"] = &clientapi.Context{Cluster: "devctx-gateway", AuthInfo: "devctx-personal-access"}
 	raw, err := clientcmd.Write(*cfg)
 	if err != nil {
 		_ = s.Store.RevokePAT(r.Context(), user(r), metadata.ID, "kubeconfig encoding failed")

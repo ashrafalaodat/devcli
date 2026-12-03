@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/model"
 )
 
 func TestClusterLabelPatchRejectsInvalidInputAndUnapprovedUsers(t *testing.T) {

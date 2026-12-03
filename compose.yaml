@@ -1,3 +1,5 @@
+# Stable storage identity: changing this project name would create different
+# PostgreSQL/Keycloak volumes and lose access to existing reservations/logins.
 name: devctl-demo
 services:
   postgres:

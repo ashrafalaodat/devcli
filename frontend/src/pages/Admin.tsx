@@ -130,7 +130,7 @@ function Deregistration({cluster, api, refresh, notify, onClose}: Controls & {cl
     });
     if (saved) {onClose(); notify('Cluster deregistered. Stored credentials were removed; booking history and Kubernetes workloads remain.');}
   }
-  return <Dialog open busy={action.busy} onClose={close} title={`Deregister ${cluster.name}?`} description="Remove this registration and its stored Kubernetes credentials from devctl." footer={<><Button onClick={close} disabled={action.busy}>Cancel</Button><button form="deregister-form" className="button danger" type="submit" disabled={action.busy || Boolean(blocked)}>{action.busy ? 'Saving…' : 'Deregister cluster'}</button></>}>
+  return <Dialog open busy={action.busy} onClose={close} title={`Deregister ${cluster.name}?`} description="Remove this registration and its stored Kubernetes credentials from devctx." footer={<><Button onClick={close} disabled={action.busy}>Cancel</Button><button form="deregister-form" className="button danger" type="submit" disabled={action.busy || Boolean(blocked)}>{action.busy ? 'Saving…' : 'Deregister cluster'}</button></>}>
     <ClusterLabel cluster={cluster}/>
     <div className={`notice ${blocked ? 'warning' : ''}`}><Icon name="info"/><p>{blocked ? `${blocked} This registration is still reserved.` : 'Deregistration removes future placement and the stored kubeconfig. Booking history and Kubernetes workloads remain.'}</p></div>
     {cluster.participants.length > 0 && <section className="dialog-detail"><h3>Current holders</h3>{cluster.participants.map(holder => <Contact key={holder.id} person={holder}/>)}</section>}

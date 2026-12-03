@@ -18,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	"devctl.local/devctl/internal/api"
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/api"
+	"devctx.local/devctx/internal/model"
 	"github.com/google/uuid"
 	"k8s.io/client-go/tools/clientcmd"
 )
@@ -54,10 +54,10 @@ func personalSecret(t *testing.T, p api.PATCreation) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cfg.AuthInfos) != 1 || cfg.AuthInfos["devctl-personal-access"].Exec != nil {
+	if len(cfg.AuthInfos) != 1 || cfg.AuthInfos["devctx-personal-access"].Exec != nil {
 		t.Fatal("browser config requires installed executable")
 	}
-	return cfg.AuthInfos["devctl-personal-access"].Token
+	return cfg.AuthInfos["devctx-personal-access"].Token
 }
 
 func TestPersonalGatewayConfigAndControlScope(t *testing.T) {
@@ -158,7 +158,7 @@ func TestPersonalConfigWorksWithStockKubectl(t *testing.T) {
 		t.Fatal(err)
 	}
 	command := exec.Command(kubectl, "--cache-dir", t.TempDir(), "--kubeconfig", file, "get", "--raw=/version", "--request-timeout=5s")
-	// No devctl binary or plugin on PATH: only stock kubectl and this YAML.
+	// No devctx binary or plugin on PATH: only stock kubectl and this YAML.
 	command.Env = []string{"PATH=" + t.TempDir()}
 	output, err := command.CombinedOutput()
 	if err != nil || !strings.Contains(string(output), "v1.35.1") {

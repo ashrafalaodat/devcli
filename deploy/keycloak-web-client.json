@@ -45,5 +45,6 @@
         "userinfo.token.claim": "true"
       }
     }
-  ]
+  ],
+  "name": "devctx browser"
 }

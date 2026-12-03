@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"devctl.local/devctl/internal/store"
+	"devctx.local/devctx/internal/store"
 )
 
 func fixturePolicy(server *httptest.Server) Policy {
@@ -181,7 +181,7 @@ func TestReceiverFailuresAreBoundedAndClassified(t *testing.T) {
 }
 
 func TestAppliedProxyIsRejectedWithoutSending(t *testing.T) {
-	if os.Getenv("DEVCTL_WEBHOOK_PROXY_CHILD") == "1" {
+	if os.Getenv("DEVCTX_WEBHOOK_PROXY_CHILD") == "1" {
 		result := (Sender{Policy: Policy{AllowedOrigins: []string{"https://ci.example.test"}}}).Send(t.Context(), store.WebhookDelivery{ID: "job", URL: "https://ci.example.test/trigger", Body: []byte(`{}`)}, []byte("inert-secret"))
 		if result.ReasonCode != "proxy_unsupported" || result.Retryable {
 			t.Fatal("proxy route was silently bypassed", result)
@@ -196,7 +196,7 @@ func TestAppliedProxyIsRejectedWithoutSending(t *testing.T) {
 		}
 		command.Env = append(command.Env, value)
 	}
-	command.Env = append(command.Env, "DEVCTL_WEBHOOK_PROXY_CHILD=1", "HTTPS_PROXY=http://127.0.0.1:9", "NO_PROXY=")
+	command.Env = append(command.Env, "DEVCTX_WEBHOOK_PROXY_CHILD=1", "HTTPS_PROXY=http://127.0.0.1:9", "NO_PROXY=")
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("isolated proxy check failed: %s", output)
 	}

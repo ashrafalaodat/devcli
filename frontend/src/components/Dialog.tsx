@@ -63,7 +63,7 @@ export function Dialog({open, onClose, title, description, children, footer, id,
     event.preventDefault();
     if (!busyRef.current) closeRef.current();
   }}>
-    <header className="drawer-heading"><div><p className="eyebrow">DEVCTL</p><h2 ref={heading} id={titleID} tabIndex={-1}>{title}</h2>{description && <div className="dialog-description" id={descriptionID}>{description}</div>}</div>
+    <header className="drawer-heading"><div><p className="eyebrow">DEVCTX</p><h2 ref={heading} id={titleID} tabIndex={-1}>{title}</h2>{description && <div className="dialog-description" id={descriptionID}>{description}</div>}</div>
       <button type="button" className="button icon-button" aria-label={`Close ${title}`} disabled={busy} onClick={onClose}><Icon name="close"/></button>
     </header>
     <div className="drawer-content">{children}</div>

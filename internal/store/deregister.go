@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/model"
 )
 
 func populateCluster(c *model.Cluster, sessions []model.Session) {

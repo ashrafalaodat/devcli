@@ -2,10 +2,10 @@ package api_test
 
 import (
 	"context"
-	"devctl.local/devctl/internal/api"
-	"devctl.local/devctl/internal/kube"
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/testutil"
+	"devctx.local/devctx/internal/api"
+	"devctx.local/devctx/internal/kube"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/testutil"
 	"errors"
 	"net/http"
 	"net/http/httptest"

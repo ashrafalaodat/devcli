@@ -18,8 +18,8 @@ import (
 	"syscall"
 	"time"
 
-	"devctl.local/devctl/internal/kube"
-	"devctl.local/devctl/internal/model"
+	"devctx.local/devctx/internal/kube"
+	"devctx.local/devctx/internal/model"
 	apidiscovery "k8s.io/api/apidiscovery/v2"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	semanticversion "k8s.io/apimachinery/pkg/util/version"
@@ -170,7 +170,7 @@ func (c *cycle) check(name, path string, limit int64, accept string, validate fu
 		return finish("configuration_invalid")
 	}
 	req.Header.Set("Accept", accept)
-	req.Header.Set("User-Agent", "devctl-health/1")
+	req.Header.Set("User-Agent", "devctx-health/1")
 	resp, err := c.client.Do(req)
 	if err != nil {
 		return finish(transportReason(err))

@@ -11,14 +11,14 @@ import (
 	"strings"
 	"testing"
 
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/testutil"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/testutil"
 )
 
 // Exercise original-config disclosure and full editor writes through the real
 // browser SSO/CSRF boundary, with an owned verified-TLS API and isolated schema.
 func TestBrowserClusterEditor(t *testing.T) {
-	api, issuer := os.Getenv("DEVCTL_TEST_WEB_URL"), os.Getenv("DEVCTL_TEST_ISSUER")
+	api, issuer := os.Getenv("DEVCTX_TEST_WEB_URL"), os.Getenv("DEVCTX_TEST_ISSUER")
 	if api == "" || issuer == "" {
 		t.Skip("set disposable browser integration configuration")
 	}

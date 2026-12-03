@@ -78,22 +78,22 @@ Multiple blocking rules execute serially per cluster. All unresolved blocking de
 The operator first approves exact HTTPS origins on the backend and restarts it through the normal deployment procedure:
 
 ```bash
-export DEVCTL_WEBHOOK_ALLOWED_ORIGINS='https://ci.example.test'
+export DEVCTX_WEBHOOK_ALLOWED_ORIGINS='https://ci.example.test'
 # Optional public CA bundle for a private receiver:
-export DEVCTL_WEBHOOK_CA_FILE='/secure/public-ci-ca.pem'
+export DEVCTX_WEBHOOK_CA_FILE='/secure/public-ci-ca.pem'
 ```
 
 An empty allowlist permits no outbound destination. Only an SSO administrator can configure rules. The GUI is **Administration → Events & automations**. New rules start disabled; save the one-time signing secret on the receiver before enabling the rule. There is no endpoint-test button that could accidentally launch a pipeline.
 
 ```bash
-devctl admin webhooks list
-devctl admin webhooks create --name 'Inventory notification' \
-  --url https://ci.example.test/devctl --event cluster_labels_update \
+devctx admin webhooks list
+devctx admin webhooks create --name 'Inventory notification' \
+  --url https://ci.example.test/devctx --event cluster_labels_update \
   --selector purpose=development --reason 'Prepare approved inventory integration'
-devctl admin webhooks update WEBHOOK_ID --file rule.json \
+devctx admin webhooks update WEBHOOK_ID --file rule.json \
   --expected-version 1 --reason 'Enable the configured receiver'
-devctl admin webhooks runs
-devctl admin webhooks disable WEBHOOK_ID --reason 'Pause future events'
+devctx admin webhooks runs
+devctx admin webhooks disable WEBHOOK_ID --reason 'Pause future events'
 ```
 
 The update file is a full rule snapshot; use `list` to inspect its fields and revision. Updates retain the existing secret and use compare-and-swap revisions. If the operator removes an allowed origin, its unchanged rule can still be disabled. Changing it to another URL requires normal destination approval.
@@ -141,9 +141,9 @@ The default completion budget is one hour, configurable per rule from five minut
 The GUI and CLI distinguish retrying delivery from restarting a pipeline. Retry preserves the job ID, settings and deadline; it does not create a new external execution. Expired jobs and an explicitly failed pipeline are not blindly retriggered. Resolution requires a current expected state, audit reason and confirmation that external work has stopped. It does not cancel a pipeline or bypass another hold, manual maintenance or mandatory health checks.
 
 ```bash
-devctl admin webhooks retry DELIVERY_ID --expected-state FAILED \
+devctx admin webhooks retry DELIVERY_ID --expected-state FAILED \
   --reason 'Receiver connectivity restored; same idempotency key'
-devctl admin webhooks resolve DELIVERY_ID --expected-state TIMED_OUT \
+devctx admin webhooks resolve DELIVERY_ID --expected-state TIMED_OUT \
   --confirmed-stopped --reason 'External owner confirmed the job stopped; cluster reviewed'
 ```
 
@@ -151,7 +151,7 @@ devctl admin webhooks resolve DELIVERY_ID --expected-state TIMED_OUT \
 
 Destinations must match the operator's exact HTTPS origins. DNS addresses are validated and bound to dialing; protected loopback/link-local/metadata destinations are rejected, including documented [AWS](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html) and [Google Cloud](https://docs.cloud.google.com/compute/docs/metadata/overview) IPv6 metadata addresses. Private CI addresses still require explicit origin approval. No outbound proxy support is claimed: a configured proxy route is rejected rather than bypassing address policy. Optional private CA trust never disables hostname/certificate verification.
 
-`DEVCTL_DEV_WEBHOOK_LOOPBACK=1` is only for owned local fixtures and requires a loopback backend listener plus `DEVCTL_DEV_HTTP=1`. It does not enable HTTP receivers. Do not enable this exception for a real deployment.
+`DEVCTX_DEV_WEBHOOK_LOOPBACK=1` is only for owned local fixtures and requires a loopback backend listener plus `DEVCTX_DEV_HTTP=1`. It does not enable HTTP receivers. Do not enable this exception for a real deployment.
 
 Release denies subsequent gateway access and existing monitors close streams. It does **not** prove that already accepted Kubernetes requests, detached Jobs or unmanaged credentials stopped. The external integration owns drain/preflight and destructive-action policy. This version deliberately has no distributed gateway drain protocol, pipeline cancellation, arbitrary workflow graph, native CI-provider adapter or automatic Kubernetes credential replacement. A reinstall that changes credentials retains the hold until an administrator updates the original kubeconfig through the audited editor and new health checks pass. These are explicit limits, not reasons to add a larger engine to the MVP.
 

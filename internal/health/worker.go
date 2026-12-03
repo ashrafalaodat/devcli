@@ -9,9 +9,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"devctl.local/devctl/internal/kube"
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/store"
+	"devctx.local/devctx/internal/kube"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/store"
 )
 
 // Queue is the durable boundary. PostgreSQL leases and fencing, rather than

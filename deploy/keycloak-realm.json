@@ -38,7 +38,8 @@
       "clientId": "devctl-api",
       "enabled": true,
       "bearerOnly": true,
-      "protocol": "openid-connect"
+      "protocol": "openid-connect",
+      "name": "devctx API"
     },
     {
       "clientId": "devctl-cli",
@@ -89,7 +90,8 @@
             "userinfo.token.claim": "true"
           }
         }
-      ]
+      ],
+      "name": "devctx CLI"
     },
     {
       "clientId": "devctl-web",
@@ -138,7 +140,8 @@
             "userinfo.token.claim": "true"
           }
         }
-      ]
+      ],
+      "name": "devctx browser"
     }
   ],
   "users": [
@@ -212,5 +215,6 @@
         }
       ]
     }
-  ]
+  ],
+  "displayName": "devctx \u2014 Development context"
 }

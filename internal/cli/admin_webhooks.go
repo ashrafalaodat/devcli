@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"devctl.local/devctl/internal/store"
+	"devctx.local/devctx/internal/store"
 	"github.com/spf13/cobra"
 )
 

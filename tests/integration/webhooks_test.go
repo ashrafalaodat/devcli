@@ -18,13 +18,13 @@ import (
 	"testing"
 	"time"
 
-	"devctl.local/devctl/internal/model"
-	"devctl.local/devctl/internal/store"
-	"devctl.local/devctl/internal/testutil"
+	"devctx.local/devctx/internal/model"
+	"devctx.local/devctx/internal/store"
+	"devctx.local/devctx/internal/testutil"
 )
 
 func TestBrowserWebhooks(t *testing.T) {
-	api, issuer := os.Getenv("DEVCTL_TEST_WEB_URL"), os.Getenv("DEVCTL_TEST_ISSUER")
+	api, issuer := os.Getenv("DEVCTX_TEST_WEB_URL"), os.Getenv("DEVCTX_TEST_ISSUER")
 	if api == "" || issuer == "" {
 		t.Skip("set the disposable browser integration URL and issuer")
 	}
@@ -63,7 +63,7 @@ func TestBrowserWebhooks(t *testing.T) {
 	if err := os.WriteFile(caFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: receiver.Certificate().Raw}), 0600); err != nil {
 		t.Fatal(err)
 	}
-	e.extraEnv = []string{"DEVCTL_WEBHOOK_ALLOWED_ORIGINS=" + receiver.URL, "DEVCTL_WEBHOOK_CA_FILE=" + caFile, "DEVCTL_DEV_WEBHOOK_LOOPBACK=1"}
+	e.extraEnv = []string{"DEVCTX_WEBHOOK_ALLOWED_ORIGINS=" + receiver.URL, "DEVCTX_WEBHOOK_CA_FILE=" + caFile, "DEVCTX_DEV_WEBHOOK_LOOPBACK=1"}
 	e.start()
 	defer e.stop()
 	admin, alice, bob := e.browserLogin("admin", true), e.browserLogin("alice", true), e.browserLogin("bob", true)
